@@ -1,0 +1,80 @@
+<script setup>
+import { ref } from 'vue'
+import { ArrowRight, Eye, EyeOff } from '@lucide/vue'
+import { api, errorText } from '../shared/api.js'
+import { useWorkspace } from '../workspace.js'
+
+const state = useWorkspace()
+const login = ref('')
+const password = ref('')
+const visible = ref(false)
+const busy = ref(false)
+
+async function submit() {
+  if (busy.value) return
+  busy.value = true
+  state.error = ''
+  try {
+    const session = await api('/session', {
+      method: 'POST',
+      body: { login: login.value.trim(), password: password.value },
+    })
+    await state.enter(session)
+  } catch (error) {
+    state.error = errorText(error)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <main class="login-page">
+    <section class="login-art" aria-hidden="true">
+      <div class="brand"><img src="/tutti.png" alt="">Tutti</div>
+      <div class="wave">
+        <i
+          v-for="(height, index) in [13, 30, 48, 30, 61, 93, 73, 100, 54, 25, 45, 70, 38, 22, 12]"
+          :key="index"
+          :style="{ height: height + '%' }"
+        />
+      </div>
+      <p>Музыкальная школа</p>
+    </section>
+
+    <form class="login-form form" @submit.prevent="submit">
+      <div class="brand compact-brand"><img src="/tutti.png" alt="">Tutti</div>
+      <h1>Вход в Tutti</h1>
+      <p class="muted">Используйте аккаунт сотрудника</p>
+      <label>Логин
+        <input
+          v-model="login"
+          required
+          autocomplete="username"
+          maxlength="120"
+        >
+      </label>
+      <label>Пароль
+        <span class="password-field">
+          <input
+            v-model="password"
+            :type="visible ? 'text' : 'password'"
+            required
+            autocomplete="current-password"
+            maxlength="256"
+          >
+          <button
+            type="button"
+            class="icon"
+            :aria-label="visible ? 'Скрыть пароль' : 'Показать пароль'"
+            @click="visible = !visible"
+          >
+            <EyeOff v-if="visible" /><Eye v-else />
+          </button>
+        </span>
+      </label>
+      <p v-if="state.error" class="alert" role="alert">{{ state.error }}</p>
+      <button class="primary" :disabled="busy">{{ busy ? 'Вход…' : 'Войти' }}<ArrowRight /></button>
+    </form>
+  </main>
+</template>

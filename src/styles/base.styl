@@ -1,0 +1,206 @@
+@import './forms.styl'
+
+:root
+  font-family 'Manrope Variable', system-ui, sans-serif
+  font-synthesis none
+  color #22242b
+  --muted #6b717e
+  --line #e7e8eb
+  --accent #ff7827
+  --ink #1b1c21
+  --rail #f6f7f9
+  --accent-ink #a54308
+  font-size 14px
+  font-weight 500
+  line-height 1.45
+  -webkit-font-smoothing antialiased
+
+*
+  box-sizing border-box
+
+body, h1, h2, h3, p, fieldset, ul
+  margin 0
+  padding 0
+
+body
+  min-width 320px
+
+h1, h2, h3, strong
+  color inherit
+  font-weight 750
+  letter-spacing -.025em
+
+h1
+  font-size 26px
+  line-height 1.25
+
+h2
+  font-size 21px
+
+h3
+  font-size 16px
+
+button, input, select, textarea
+  font inherit
+  color inherit
+  min-width 0
+
+button, a
+  -webkit-tap-highlight-color transparent
+
+button, fieldset
+  padding 0
+  background none
+  border 0
+
+button, select
+  cursor pointer
+
+button
+  text-align inherit
+  transition color .15s, background-color .15s, border-color .15s
+
+button:disabled
+  cursor default
+
+a
+  text-decoration none
+  color inherit
+
+:focus-visible
+  outline 3px solid #fd963e
+  outline-offset 2px
+
+svg
+  flex none
+  stroke-width 1.85
+
+button svg.lucide, a svg.lucide
+  vertical-align middle
+
+.icon, .primary, .secondary, .danger, .link
+  display inline-flex
+  align-items center
+  justify-content center
+  gap 8px
+  flex-shrink 0
+  font-weight 700
+  border-radius 10px
+  line-height 1.3
+
+.icon
+  width 34px
+  height 34px
+  color #626977
+
+  &:hover
+    color var(--ink)
+    background #edf0f3
+
+.icon svg, .primary svg, .secondary svg
+  width 19px
+  height 19px
+
+.primary, .secondary, .danger
+  min-height 40px
+  padding 10px 16px
+  font-size 14px
+
+  &:disabled
+    opacity .5
+
+.primary
+  color #311707
+  background var(--accent)
+
+  &:hover:not(:disabled)
+    background #ff9048
+
+.secondary
+  border 1px solid #dfe1e6
+  background white
+
+  &:hover, &[aria-pressed='true']
+    color var(--accent-ink)
+    border-color #ffab74
+    background #fff5eb
+
+.danger
+  color white
+  background #b83030
+
+.link
+  color var(--accent-ink)
+  font-size 13px
+  padding 5px 0
+
+  &:hover
+    text-decoration underline
+
+.muted, small
+  color var(--muted)
+  font-weight 500
+
+small
+  display block
+  font-size 12px
+  margin-top 2px
+
+.empty, .loader
+  padding 30px 12px
+  font-size 14px
+  color var(--muted)
+  text-align center
+
+.loader
+  display grid
+  height 100dvh
+  place-items center
+
+.alert
+  padding 12px 16px
+  color #992824
+  background #fff1ed
+  border-radius 9px
+  font-size 13px
+
+  .link
+    margin-left 10px
+
+.avatar
+  display inline-grid
+  place-items center
+  flex none
+  width 36px
+  height 36px
+  border-radius 50%
+  font-weight 800
+  font-size 12px
+  letter-spacing -.02em
+  background #ffe2cc
+  color #974318
+
+  &[data-tone='1']
+    background #d9e3fc
+    color #365899
+
+  &[data-tone='2']
+    background #d4eee5
+    color #236449
+
+  &[data-tone='3']
+    background #f7dce5
+    color #8d3f60
+
+  &[data-tone='4']
+    background #e9dffb
+    color #6a4296
+
+  &[data-tone='5']
+    background #f8eabd
+    color #725724
+
+@media (prefers-reduced-motion: reduce)
+  *, *::before, *::after
+    transition none !important
+    animation none !important

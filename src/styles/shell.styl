@@ -1,0 +1,387 @@
+.workspace
+  display grid
+  grid-template-columns 202px minmax(0, 1fr) clamp(286px, 21vw, 372px)
+  grid-template-rows 74px minmax(0, 1fr)
+  height 100dvh
+  overflow hidden
+
+.sidebar
+  grid-row 1 / -1
+  display flex
+  flex-direction column
+  gap 6px
+  padding 0 15px 25px
+  color #f8f9fa
+  background #1b1c21
+  position relative
+  isolation isolate
+  overflow hidden
+
+  &::after
+    content ''
+    position absolute
+    height 3px
+    left 6px
+    right 6px
+    bottom 0
+    border-radius 100%
+    background linear-gradient(90deg, transparent, #ff8136 33%, #ffad63 50%, #ff7827 77%, transparent)
+    box-shadow 0 -3px 21px 3px rgba(255, 108, 24, .45)
+    z-index -1
+
+  &::before
+    content ''
+    position absolute
+    inset auto 0 0
+    height 180px
+    background radial-gradient(ellipse at 50% 110%, rgba(245, 106, 23, .18), transparent 68%)
+    z-index -1
+
+.brand
+  display inline-flex
+  align-items center
+  gap 11px
+  font-size 28px
+  font-weight 850
+  letter-spacing -.055em
+  height 74px
+  padding-left 11px
+  margin-bottom 25px
+
+  img
+    width 36px
+    height 36px
+    object-fit cover
+    border-radius 11px
+
+.nav-link
+  display flex
+  align-items center
+  gap 13px
+  border-radius 10px
+  padding 13px 15px
+  color #c0c2ca
+  font-weight 600
+  transition background-color .15s
+
+  svg
+    width 20px
+    height 20px
+
+  &:hover
+    background #27292f
+
+  &.router-link-exact-active
+    background #35302e
+    color #ff9855
+
+.exit
+  margin-top auto
+  color #b4b6bf
+
+.topbar
+  grid-column 2 / -1
+  display flex
+  align-items center
+  min-width 0
+  gap 24px
+  padding 0 30px
+  border-bottom 1px solid var(--line)
+
+.search-bar
+  display flex
+  align-items center
+  gap 11px
+  width 40%
+  max-width 430px
+  background #f5f6f8
+  color #707683
+  padding 11px 15px
+  border-radius 11px
+  font-size 13px
+
+  svg
+    width 18px
+    height 18px
+
+  kbd
+    margin-left auto
+    font inherit
+    font-size 11px
+    font-weight 650
+    padding 1px 5px
+    border 1px solid #e0e2e8
+    border-radius 5px
+
+.quick-switch
+  margin-left auto
+  display flex
+  max-width 34%
+  overflow auto
+  scrollbar-width thin
+  padding 4px
+
+  button
+    flex none
+
+    + button
+      margin-left -5px
+
+    &:hover, &:focus-visible
+      z-index 1
+
+      .avatar
+        border-color #ffab77
+
+  .avatar
+    width 36px
+    height 36px
+    font-size 11px
+    border 2px solid white
+
+.account
+  display flex
+  align-items center
+  gap 10px
+  padding-left 23px
+  border-left 1px solid var(--line)
+  font-size 13px
+  font-weight 750
+
+  > svg
+    margin-left 5px
+    color var(--muted)
+
+.content
+  display flex
+  flex-direction column
+  min-width 0
+  min-height 0
+  overflow hidden
+
+.tasks-rail
+  min-height 0
+  background var(--rail)
+  border-left 1px solid var(--line)
+  overflow auto
+  scrollbar-width thin
+
+.workspace:has(.task-list.full)
+  .content
+    grid-column 2 / -1
+
+  .tasks-rail
+    display none
+
+.page
+  overflow auto
+  padding 34px clamp(22px, 3vw, 60px) 60px
+
+.page-header, .directory-row, .filter-field
+  display flex
+  align-items center
+  gap 12px
+
+.page-header
+  justify-content space-between
+  flex-wrap wrap
+  margin-bottom 26px
+
+  .actions
+    justify-content flex-start
+
+.filter-field
+  margin-bottom 14px
+  position relative
+
+  svg
+    position absolute
+    left 14px
+    width 17px
+    color var(--muted)
+
+  input[type='search']
+    padding-left 42px
+
+.directory-row
+  width 100%
+  padding 15px 8px
+  border-bottom 1px solid var(--line)
+
+  &:hover, &.highlighted
+    background #fafafa
+
+  .secondary
+    font-size 13px
+    min-height 34px
+    padding 7px 12px
+
+.row-title
+  flex 1
+  font-weight 700
+  overflow-wrap anywhere
+
+.team-branch
+  list-style none
+
+  .team-branch
+    border-left 1px solid #dddee3
+    padding-left 22px
+    margin-left 25px
+
+.login-page
+  display grid
+  grid-template-columns 46% 1fr
+  min-height 100dvh
+
+.login-art
+  background radial-gradient(ellipse at 50% 115%, #542d1a, #1b1c21 40%)
+  color white
+  display flex
+  flex-direction column
+  padding 5% 9%
+
+  .brand
+    padding 0
+
+  p
+    font-size 14px
+    color #d8d0ca
+    margin-bottom 16px
+
+.wave
+  margin auto 0
+  height 30vh
+  display flex
+  justify-content center
+  align-items center
+  gap 2.4%
+
+  i
+    width 3.5%
+    border-radius 50px
+    background linear-gradient(#ffab62, #ff7220)
+
+.login-form
+  margin auto
+  width 360px
+  max-width calc(100% - 44px)
+  padding 28px 0
+
+  h1
+    font-size 33px
+
+  .muted
+    margin -9px 0 14px
+
+  .primary
+    margin-top 6px
+    height 45px
+
+.compact-brand
+  display none
+
+.password-field
+  position relative
+
+  input[type]
+    padding-right 44px
+
+  .icon
+    position absolute
+    right 6px
+    top 4px
+
+@media (max-width: 1399px)
+  .workspace
+    grid-template-columns 78px minmax(0, 1fr) 292px
+
+  .sidebar
+    padding-inline 12px
+
+    .brand, .nav-link
+      padding-inline 0
+      justify-content center
+
+      span
+        position absolute
+        width 1px
+        height 1px
+        overflow hidden
+        clip-path inset(50%)
+
+@media (max-width: 1100px)
+  .workspace
+    grid-template-columns 76px minmax(0, 1fr)
+
+  .tasks-rail
+    display none
+
+@media (max-width: 740px)
+  .login-page
+    display flex
+
+  .login-art, .quick-switch, .account > span:not(.avatar), .search-bar kbd
+    display none
+
+  .compact-brand
+    display flex
+    margin 0 0 15px
+    padding 0
+
+  .workspace
+    grid-template-columns minmax(0, 1fr)
+    grid-template-rows 60px minmax(0, 1fr) 64px
+
+    .topbar, .content, &:has(.task-list.full) .content
+      grid-column 1
+
+  .topbar
+    gap 14px
+    padding 0 15px
+
+  .account
+    padding 0
+    border 0
+    flex none
+
+  .search-bar
+    flex 1
+    padding 10px
+
+  .sidebar
+    grid-row 3
+    flex-direction row
+    align-items center
+    justify-content space-evenly
+    padding 0 8px 3px
+
+    .brand, .exit
+      display none
+
+    .nav-link
+      flex-direction column
+      gap 3px
+      width 24%
+      padding 6px 0
+      font-size 10px
+
+      span
+        position static
+        width auto
+        height auto
+        clip-path none
+
+  .page
+    padding 22px 14px
+
+  .page-header
+    flex-wrap wrap
+
+  .team-branch .team-branch
+    padding-left 10px
+    margin-left 12px
+
+  .directory-row
+    font-size 13px
+    padding 13px 2px

@@ -1,0 +1,129 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { ChevronRight, CalendarDays } from '@lucide/vue'
+import { useWorkspace } from '../workspace.js'
+import { errorText } from '../shared/api.js'
+import { formatDay, shortTime } from '../shared/time.js'
+
+const state = useWorkspace()
+const client = state.modal.type === 'clientInfo' ? state.modal.data : null
+const text = ref('')
+const error = ref('')
+const bookings = ref([])
+const pending = ref(false)
+
+const results = computed(() => {
+  const commands = [
+    { name: 'Календарь', action: () => state.navigate('/') },
+    { name: 'Команда', action: () => state.navigate('/team') },
+    { name: 'Задачи', action: () => state.navigate('/tasks') },
+    { name: 'Добавить задачу', action: () => state.open('task') },
+  ]
+  if (state.can('clients.read')) commands.push({ name: 'Клиенты', action: () => state.navigate('/clients') })
+  if (state.can('clients.write')) commands.push({ name: 'Создать клиента', action: () => state.open('client') })
+  if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
+  if (state.can('team.manage')) {
+    commands.push(
+      { name: 'Лимиты занятий', action: () => state.open('capacity') },
+      { name: 'Добавить сотрудника', action: () => state.open('newEmployee') },
+    )
+  }
+
+  const query = text.value.trim().toLowerCase()
+  if (!query) return commands
+  const entities = [
+    ...state.employees.map(person => ({
+      name: person.name, detail: person.position, action: () => state.open('employee', person),
+    })),
+    ...state.clients.map(person => ({
+      name: person.name, detail: 'Клиент', keywords: person.phone, action: () => state.open('clientInfo', person),
+    })),
+    ...state.tasks.map(task => ({
+      name: task.title, detail: 'Задача', keywords: task.description, action: () => state.open('task', task),
+    })),
+  ]
+  return [...commands, ...entities].filter(item =>
+    [item.name, item.detail, item.keywords].join(' ').toLowerCase().includes(query),
+  ).slice(0, 40)
+})
+
+watch(text, (value, _, onCleanup) => {
+  error.value = ''
+  bookings.value = []
+  if (!state.can('clients.read') || (!client && !value.trim())) {
+    pending.value = false
+    return
+  }
+  const controller = new AbortController()
+  pending.value = true
+  const timer = setTimeout(async () => {
+    try {
+      const params = new URLSearchParams(client ? { client_id: client.id } : { q: value.trim() })
+      bookings.value = await state.request('/appointments?' + params, { signal: controller.signal })
+    } catch (reason) {
+      if (!controller.signal.aborted) error.value = errorText(reason)
+    } finally {
+      if (!controller.signal.aborted) pending.value = false
+    }
+  }, client ? 0 : 200)
+
+  onCleanup(() => {
+    controller.abort()
+    clearTimeout(timer)
+  })
+}, { immediate: true })
+
+async function showBooking(result) {
+  await state.navigate('/')
+  await state.load(result.day)
+  const booking = state.calendar?.appointments.find(item => item.id === result.id)
+  if (booking && state.can('calendar.write')) state.open('booking', booking)
+}
+</script>
+
+<template>
+  <div class="form">
+    <template v-if="client">
+      <p v-if="client.phone" class="muted">{{ client.phone }}</p>
+      <button v-if="state.can('calendar.write')" class="primary" @click="state.open('booking', { client_ids: [client.id] })">
+        <CalendarDays /> Записать на занятие
+      </button>
+      <h3>Занятия</h3>
+    </template>
+    <input
+      v-else
+      v-model="text"
+      autofocus
+      type="search"
+      aria-label="Поиск по Tutti"
+      placeholder="Клиент, педагог, задача или раздел"
+      maxlength="120"
+    >
+    <div class="results">
+      <template v-if="!client">
+        <button
+          v-for="(item, index) in results"
+          :key="index"
+          class="result"
+          @click="item.action"
+        >
+          {{ item.name }} <small>{{ item.detail }}</small><ChevronRight :size="16" />
+        </button>
+      </template>
+      <button
+        v-for="item in bookings"
+        :key="item.id"
+        class="result"
+        @click="showBooking(item)"
+      >
+        <span>{{ item.subject }}<small>{{ state.employee(item.employee_id)?.name }}</small></span>
+        <small>{{ formatDay(item.day) }}, {{ shortTime(item.start) }}</small><ChevronRight :size="16" />
+      </button>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
+      <p v-else-if="pending" class="muted">Загрузка…</p>
+      <p v-else-if="!bookings.length && (client || !results.length)" class="muted">
+        {{ client ? 'У клиента пока нет записей' : 'Ничего не найдено' }}
+      </p>
+    </div>
+  </div>
+</template>

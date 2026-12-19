@@ -1,0 +1,294 @@
+.calendar
+  --hour 78px
+  --gutter 66px
+  display flex
+  flex-direction column
+  flex 1
+  min-width 0
+  min-height 0
+
+.day-toolbar, .date-control, .day-buttons, .teacher, .day-tasks
+  display flex
+  align-items center
+
+.day-toolbar
+  gap 20px
+  padding 25px 26px 23px
+  flex-wrap wrap
+
+.date-control
+  position relative
+  gap 10px
+  color var(--muted)
+  font-size 13px
+
+  h1
+    color #1d2027
+
+  input
+    position absolute
+    inset 0
+    opacity 0
+    cursor pointer
+    height 100%
+
+    &::-webkit-calendar-picker-indicator
+      position absolute
+      inset 0
+      width 100%
+      height 100%
+      cursor pointer
+
+  &:focus-within
+    outline 2px solid #ffab74
+    outline-offset 5px
+
+.day-buttons
+  gap 2px
+  border 1px solid var(--line)
+  border-radius 10px
+
+  .today
+    font-size 13px
+    padding 7px 5px
+    font-weight 650
+
+    &:hover
+      color var(--accent-ink)
+
+.new-booking
+  margin-left auto
+
+.day-tasks
+  margin 0 26px 16px
+  gap 9px
+  font-size 12px
+  color var(--muted)
+  overflow-x auto
+  scrollbar-width thin
+  flex none
+
+  button
+    flex none
+    white-space nowrap
+    padding 6px 10px
+    background #f5f6f8
+    color #545965
+    border-radius 7px
+
+    &:hover
+      background #edeef2
+
+    strong
+      color #2c3038
+      margin-right 4px
+
+.grid-scroll
+  min-height 0
+  flex 1
+  overflow auto
+  scrollbar-width thin
+  border-top 1px solid var(--line)
+  overscroll-behavior contain
+
+.day-grid
+  display grid
+  grid-template-columns var(--gutter) repeat(var(--columns), minmax(166px, 1fr))
+  min-width 100%
+
+.teacher, .time-head
+  border-bottom 1px solid var(--line)
+  background #fff
+  position sticky
+  top 0
+  z-index 2
+  min-height 76px
+
+.teacher
+  gap 10px
+  justify-content center
+  border-left 1px solid var(--line)
+  font-weight 750
+  font-size 13px
+  padding 10px 6px
+  overflow-wrap anywhere
+
+  small
+    font-size 11.5px
+
+.time-head
+  left 0
+  display grid
+  place-items center
+  font-size 11px
+  color var(--muted)
+  z-index 3
+  overflow-wrap anywhere
+
+.time-axis
+  background white
+  position sticky
+  left 0
+  color var(--muted)
+  z-index 1
+
+  div
+    font-variant-numeric tabular-nums
+    height var(--hour)
+    border-bottom 1px solid var(--line)
+    text-align center
+    padding-top 8px
+    font-size 12px
+
+.lane
+  --lesson-bg #fff0e4
+  --lesson-text #733616
+  --stripe #ff873b
+  position relative
+  border-left 1px solid var(--line)
+  background white
+
+  &[data-color='1']
+    --lesson-bg #e5f5ed
+    --lesson-text #1e5744
+    --stripe #48af81
+
+  &[data-color='2']
+    --lesson-bg #eeebfc
+    --lesson-text #503b83
+    --stripe #9277dd
+
+  &[data-color='3']
+    --lesson-bg #e7f1fd
+    --lesson-text #2e5480
+    --stripe #629dd9
+
+.hour
+  height var(--hour)
+  width 100%
+  display grid
+  place-items center
+  border-bottom 1px solid var(--line)
+  color var(--accent-ink)
+  user-select none
+  cursor crosshair
+
+  svg
+    opacity 0
+
+  &:focus-visible, &.selected, &:hover:not(:disabled)
+    background #fff7f1
+
+    svg
+      opacity 1
+
+  &:disabled
+    background repeating-linear-gradient(135deg, #f8f9fa 0 5px, #f0f1f3 5px 6px)
+
+.lesson
+  position absolute
+  left 5px
+  right 5px
+  min-width 0
+  display flex
+  flex-direction column
+  gap 5px
+  color var(--lesson-text)
+  border-radius 8px
+  padding 9px 10px 7px 12px
+  background var(--lesson-bg)
+  font-size 12px
+  border-left 3px solid var(--stripe)
+  overflow hidden
+  text-align left
+
+  strong, > span
+    max-width 100%
+    text-overflow ellipsis
+    white-space nowrap
+    overflow hidden
+    flex none
+
+  strong
+    font-size 13px
+    letter-spacing -.012em
+
+  &:hover:not(:disabled)
+    filter saturate(1.3) brightness(.98)
+
+  &.short
+    padding 2px 6px
+    gap 0
+
+  .lesson-time, .seats
+    display flex
+    align-items center
+    gap 3px
+    font-size 11px
+    font-weight 650
+    font-variant-numeric tabular-nums
+
+  .lesson-time
+    width 100%
+    justify-content space-between
+
+@media (min-width: 1560px)
+  .calendar
+    --hour 84px
+    --gutter 80px
+
+  .teacher, .lesson strong
+    font-size 14px
+
+  .lesson
+    padding 12px 14px
+
+  .lesson .lesson-time, .teacher small
+    font-size 12px
+
+@media (max-width: 1250px)
+  .date-control > span
+    display none
+
+  .day-toolbar
+    padding 20px 16px
+    gap 12px
+
+  .day-tasks
+    margin-inline 16px
+
+@media (max-width: 740px)
+  .calendar
+    --gutter 51px
+    --hour 76px
+
+  .date-control
+    gap 6px
+
+    h1
+      font-size 21px
+
+  .day-toolbar
+    gap 12px
+    padding 15px 14px
+    display grid
+    grid-template-columns 1fr auto
+
+  .new-booking
+    grid-column 2
+    grid-row 1
+    min-height 36px
+    padding 8px 12px
+
+  .day-buttons
+    justify-content space-between
+    grid-column 1 / -1
+
+  .teacher, .time-head
+    min-height 66px
+
+  .day-tasks
+    margin 0 14px 12px
+
+  .time-axis div
+    font-size 11px
