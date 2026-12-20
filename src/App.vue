@@ -1,5 +1,7 @@
 <script setup>
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { ListChecks } from '@lucide/vue'
+import { useRoute } from 'vue-router'
 import { api, errorText } from './shared/api.js'
 import { dayInZone } from './shared/time.js'
 import { provideWorkspace } from './workspace.js'
@@ -9,8 +11,11 @@ import SideNav from './shell/SideNav.vue'
 import TaskList from './tasks/TaskList.vue'
 import AppDialogs from './shell/AppDialogs.vue'
 import './styles/shell.styl'
+import './styles/controls.styl'
 
+const route = useRoute()
 const state = provideWorkspace()
+const tasksOpen = ref(false)
 
 async function restore() {
   state.pending = true
@@ -22,7 +27,12 @@ async function restore() {
   }
 }
 
+function clearSelection(event) {
+  if (!event.target.closest('.task-marker, .task-row')) state.clearTaskFocus()
+}
+
 function handleShortcut(event) {
+  if (event.key === 'Escape') state.clearTaskFocus()
   if (state.session && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     if (!state.modal) state.open('search')
@@ -34,7 +44,7 @@ const timer = setInterval(() => {
 }, 60_000)
 
 onMounted(() => {
-  restore()
+  if (window.location.pathname !== '/invite') restore()
   window.addEventListener('keydown', handleShortcut)
 })
 
@@ -45,7 +55,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="state.session" :key="state.session.employee.id" class="workspace">
+  <RouterView v-if="route.name === 'invite'" />
+  <div
+    v-else-if="state.session"
+    :key="state.session.employee.id"
+    class="workspace"
+    @pointerdown="clearSelection"
+  >
     <SideNav />
     <AppHeader />
 
@@ -54,13 +70,27 @@ onUnmounted(() => {
         {{ state.error }}
         <button class="link" @click="state.load()">Обновить</button>
       </div>
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" :key="route.name" />
+        </Transition>
+      </RouterView>
     </main>
 
-    <aside class="tasks-rail" aria-label="Задачи">
+    <button
+      class="icon tasks-toggle"
+      aria-label="Панель задач"
+      :aria-expanded="tasksOpen"
+      @click="tasksOpen = !tasksOpen"
+    >
+      <ListChecks />
+    </button>
+    <aside class="tasks-rail" :class="{ 'is-open': tasksOpen }" aria-label="Задачи">
       <TaskList />
     </aside>
-    <AppDialogs v-if="state.modal" :key="state.modal.type" />
+    <Transition name="modal">
+      <AppDialogs v-if="state.modal" :key="state.modal.key" />
+    </Transition>
   </div>
 
   <div v-else-if="state.pending" class="loader" role="status">Загрузка Tutti…</div>

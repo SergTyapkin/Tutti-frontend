@@ -14,7 +14,8 @@ const people = computed(() => state.employees.filter(person => person.manager_id
       <button class="directory-row" @click="state.open('employee', person)">
         <PersonAvatar :name="person.name" />
         <span class="row-title">{{ person.name }}<small>{{ person.position }}</small></span>
-        <small v-if="person.bookable">До {{ person.capacity ?? state.session.default_capacity }} чел.</small>
+        <small v-if="!person.active">Приглашён</small>
+        <small v-else-if="person.bookable">До {{ person.capacity ?? state.session.default_capacity }} чел.</small>
       </button>
       <TeamBranch :manager-id="person.id" />
     </li>

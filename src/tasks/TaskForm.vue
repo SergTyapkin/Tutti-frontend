@@ -1,21 +1,33 @@
 <script setup>
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { shortTime } from '../shared/time.js'
+import ChoiceMenu from '../shared/ChoiceMenu.vue'
+
+import DeadlinePicker from './DeadlinePicker.vue'
 
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
 const original = state.modal.data
+const assignees = computed(() => state.employees
+  .filter(person => person.active)
+  .map(person => ({ value: person.id, label: person.name })),
+)
 const editable = original.editable !== false
 const form = reactive({
   title: original.title || '',
   description: original.description || '',
-  assignee_id: original.assignee_id || original.employee_id || state.session.employee.id,
-  due_date: original.due_date || original.day || '',
-  due_time: shortTime(original.due_time || original.start),
+  assignee_id: original.assignee_id || state.session.employee.id,
+  due_date: original.due_date || '',
+  due_time: shortTime(original.due_time),
   completed: original.completed || false,
 })
+
+function setDeadline(date, time) {
+  form.due_date = date
+  form.due_time = time
+}
 
 function save() {
   submit(async () => {
@@ -43,15 +55,21 @@ function save() {
         autofocus
       ></label>
       <label>Описание<textarea v-model="form.description" rows="3" maxlength="4000" /></label>
-      <label>Исполнитель
-        <select v-model="form.assignee_id">
-          <option v-for="person in state.employees" :key="person.id" :value="person.id">{{ person.name }}</option>
-        </select>
-      </label>
-      <div class="fields">
-        <label>Срок<input v-model="form.due_date" type="date"></label>
-        <label>Время<input v-model="form.due_time" type="time" :disabled="!form.due_date"></label>
+      <div class="field">
+        Исполнитель
+        <ChoiceMenu
+          v-model="form.assignee_id"
+          label="Исполнитель"
+          :disabled="!editable"
+          :options="assignees"
+        />
       </div>
+      <DeadlinePicker
+        :date="form.due_date"
+        :time="form.due_time"
+        :disabled="!editable"
+        @save="setDeadline"
+      />
       <label v-if="original.id" class="inline"><input v-model="form.completed" type="checkbox"> Выполнена</label>
     </fieldset>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>

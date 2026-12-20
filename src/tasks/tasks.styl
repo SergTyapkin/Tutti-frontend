@@ -2,17 +2,6 @@
   padding 27px 23px 34px
   min-width 0
 
-  &.full
-    padding 0
-    width 100%
-    max-width 820px
-
-    .task-row
-      padding-block 18px
-
-    .task-text strong
-      font-size 15px
-
   > header, h2, .task-filters, .filter-person, .done-toggle
     display flex
     align-items center
@@ -28,11 +17,11 @@
       font-weight 700
       color #646b77
       padding 2px 8px
-      background #e9ebef
+      background #eeece8
       border-radius 20px
 
   .add-task
-    background #e9ebef
+    background #eeece8
     color #343944
     width 30px
     height 30px
@@ -71,69 +60,158 @@
 .filter-person
   margin-left auto
   font-size 12px
-  gap 4px
-
-  select
-    position absolute
-    inset 0
-    opacity 0
-
-  &:focus-within
-    outline 2px solid var(--accent)
+  max-width 54%
 
 .task-row
+  display grid
+  grid-template-rows 1fr
+  margin-inline -10px
+  padding-inline 10px
+  border-radius 8px
+  transition background-color .14s, grid-template-rows .16s ease, opacity .14s
+
+  &.is-linked
+    background #fff0e4
+
+  &.completing
+    grid-template-rows 0fr
+    opacity 0
+    transition-delay 0s, .29s, .29s
+
+  &.complete, &.completing
+    .check
+      color var(--success)
+      border-color var(--success)
+
+      svg
+        stroke-dashoffset 0
+
+    .task-title span
+      background-size 100% 1.5px
+      color var(--muted)
+
+  &.completing .check svg
+    animation tick .22s ease-out
+
+  &:hover, &:focus-within
+    .edit-task
+      opacity 1
+
+.task-clip
+  overflow hidden
+  min-height 0
+
+.task-body
   display flex
   align-items flex-start
-  gap 12px
-  padding 17px 0
-  border-bottom 1px solid #e6e8ed
+  gap 11px
+  padding 16px 2px
+  border-bottom 1px solid #eae8e5
 
-  .check
-    flex none
-    height 18px
-    width 18px
-    display grid
-    place-items center
-    border 1.5px solid #b1b8c2
-    border-radius 6px
-    margin-top 1px
+.check
+  flex none
+  height 18px
+  width 18px
+  display grid
+  place-items center
+  border 1.5px solid #adb3bd
+  border-radius 50%
+  margin-top 2px
+  color var(--success)
 
-    &:hover:not(:disabled)
-      border-color #2c9167
-      background #deeee9
+  svg
+    stroke-dasharray 25
+    stroke-dashoffset 25
+    stroke-width 2.8
+    transition stroke-dashoffset .15s ease-out
 
-  &.complete
-    .check
-      background #2f946a
-      color white
-      border-color #2f946a
+  &:hover:not(:disabled), &:focus-visible
+    border-color var(--success)
 
-    .task-text strong
-      text-decoration line-through
-      color var(--muted)
+    svg
+      stroke-dashoffset 0
+
+@keyframes tick
+  0%
+    transform scale(.55)
+    stroke-dashoffset 25
+  65%
+    transform scale(1.15)
+    stroke-dashoffset 0
+  100%
+    transform scale(1)
 
 .task-text
   flex 1
-  overflow-wrap anywhere
+  min-width 0
   font-size 13px
 
-  strong
-    font-weight 650
-    letter-spacing -.005em
+.task-heading
+  display flex
+  align-items flex-start
+  gap 4px
 
-  &:hover strong
-    color var(--accent-ink)
+  input:not([type='checkbox'])
+    font-size inherit
+    border 0
+    padding 0
+    background transparent
+    box-shadow none
+    line-height 21px
+    font-weight 650
+    outline none
+
+.task-title
+  flex 1
+  font-weight 650
+  letter-spacing -.005em
+  line-height 21px
+  overflow-wrap anywhere
 
   span
-    display flex
-    align-items center
-    gap 5px
-    margin-top 8px
-    font-size 11.5px
-    color var(--muted)
+    background linear-gradient(currentColor, currentColor) no-repeat left center
+    background-size 0 1.5px
+    transition background-size .21s ease .06s, color .16s
+    box-decoration-break clone
 
-    &.overdue
-      color #aa3636
+  &:hover:not(:disabled)
+    cursor default
+    color var(--accent-ink)
+
+.edit-task
+  width 23px
+  height 23px
+  border-radius 6px
+  opacity 0
+  transition opacity .14s, background-color .14s
+
+  svg
+    width 14px
+    height 14px
+
+  &:hover
+    background #ffdfc5
+
+@media (hover: none)
+  .edit-task
+    opacity 1
+
+.task-deadline
+  display flex
+  align-items center
+  gap 5px
+  margin-top 6px
+  font-size 11.5px
+  color var(--muted)
+  overflow-wrap anywhere
+
+  &.overdue
+    color #aa3636
+
+  &:hover:not(:disabled)
+    color var(--accent-ink)
+    text-decoration underline
+    text-underline-offset 3px
 
 .done-toggle
   font-size 12px
@@ -144,3 +222,44 @@
 
   &[aria-expanded='true'] svg
     transform rotate(180deg)
+
+.task-description
+  font-size 11.5px
+  color var(--muted)
+  white-space pre-wrap
+  overflow-wrap anywhere
+
+.deadline-panel
+  width 304px
+  max-height calc(100dvh - 16px)
+
+  .actions
+    padding 10px 6px 5px
+
+.deadline-clock
+  position relative
+  display flex
+  align-items center
+  padding 6px
+  gap 8px
+
+.time-options
+  position absolute
+  bottom calc(100% + 3px)
+  left 29px
+  right 6px
+  max-height 126px
+  overflow auto
+  z-index 1
+  border 1px solid var(--line)
+  border-radius 9px
+  background white
+  box-shadow 0 6px 18px #21150f1f
+
+  button
+    display block
+    width 100%
+    padding 7px 12px
+
+    &:hover, &[aria-pressed='true']
+      background #fff1e6

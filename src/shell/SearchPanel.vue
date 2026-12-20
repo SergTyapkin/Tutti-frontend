@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ChevronRight, CalendarDays } from '@lucide/vue'
+import { ChevronRight, CalendarDays, Pencil } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { errorText } from '../shared/api.js'
 import { formatDay, shortTime } from '../shared/time.js'
@@ -15,8 +15,9 @@ const pending = ref(false)
 const results = computed(() => {
   const commands = [
     { name: 'Календарь', action: () => state.navigate('/') },
+    { name: 'Мой аккаунт', action: () => state.navigate('/account') },
+    { name: 'Настройки', action: () => state.navigate('/settings') },
     { name: 'Команда', action: () => state.navigate('/team') },
-    { name: 'Задачи', action: () => state.navigate('/tasks') },
     { name: 'Добавить задачу', action: () => state.open('task') },
   ]
   if (state.can('clients.read')) commands.push({ name: 'Клиенты', action: () => state.navigate('/clients') })
@@ -24,6 +25,7 @@ const results = computed(() => {
   if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
   if (state.can('team.manage')) {
     commands.push(
+      { name: 'Должности и доступы', action: () => state.navigate('/positions') },
       { name: 'Лимиты занятий', action: () => state.open('capacity') },
       { name: 'Добавить сотрудника', action: () => state.open('newEmployee') },
     )
@@ -84,7 +86,13 @@ async function showBooking(result) {
 <template>
   <div class="form">
     <template v-if="client">
-      <p v-if="client.phone" class="muted">{{ client.phone }}</p>
+      <dl class="card-fields">
+        <dt>Имя и фамилия</dt><dd>{{ client.name }}</dd>
+        <dt>Телефон</dt><dd>{{ client.phone || 'Не указан' }}</dd>
+      </dl>
+      <button v-if="state.can('clients.write')" class="secondary" @click="state.open('editClient', client)">
+        <Pencil /> Изменить клиента
+      </button>
       <button v-if="state.can('calendar.write')" class="primary" @click="state.open('booking', { client_ids: [client.id] })">
         <CalendarDays /> Записать на занятие
       </button>

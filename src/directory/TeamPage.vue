@@ -11,8 +11,8 @@ const state = useWorkspace()
     <header class="page-header">
       <h1>Команда</h1>
       <div v-if="state.can('team.manage')" class="actions">
-        <button class="secondary" @click="state.open('capacity')">
-          <SlidersHorizontal /> Лимиты занятий
+        <button class="secondary" @click="state.navigate('/positions')">
+          <SlidersHorizontal /> Должности и доступы
         </button>
         <button class="primary" @click="state.open('newEmployee')">
           <Plus /> Сотрудник

@@ -13,6 +13,7 @@ export function provideWorkspace() {
   const router = useRouter()
   const sessions = new BroadcastChannel('tutti-session')
   let loading = null
+  let modalKey = 0
 
   sessions.onmessage = () => {
     reset()
@@ -29,13 +30,27 @@ export function provideWorkspace() {
     day: '',
     today: '',
     modal: null,
+    employeeDraft: null,
+    hoveredTask: null,
+    selectedTask: null,
+    get focusedTask() {
+      return state.hoveredTask || state.selectedTask
+    },
+    taskFilter: 'mine',
+    focusTask(task) {
+      state.hoveredTask = task?.id || null
+    },
+    clearTaskFocus() {
+      state.hoveredTask = null
+      state.selectedTask = null
+    },
     pending: true,
     error: '',
     can: permission => state.session?.permissions.includes(permission),
     employee: id => state.employees.find(person => person.id === id),
     client: id => state.clients.find(person => person.id === id),
     open(type, data = {}) {
-      state.modal = { type, data }
+      state.modal = { type, data, key: ++modalKey }
     },
     close() {
       state.modal = null
@@ -51,6 +66,9 @@ export function provideWorkspace() {
     loading?.abort()
     state.session = null
     state.calendar = null
+    state.clearTaskFocus()
+    state.employeeDraft = null
+    state.taskFilter = 'mine'
     state.employees = []
     state.clients = []
     state.tasks = []
@@ -87,6 +105,7 @@ export function provideWorkspace() {
     loading = new AbortController()
     const { signal } = loading
     state.pending = true
+    if (day !== state.day) state.clearTaskFocus()
     state.day = day
     state.error = ''
     if (state.calendar?.day !== day) state.calendar = null

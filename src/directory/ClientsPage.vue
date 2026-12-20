@@ -33,9 +33,9 @@ const clients = computed(() => state.clients.filter(person =>
       class="directory-row"
       :class="{ highlighted: person.id === route.query.id }"
     >
-      <PersonAvatar :name="person.name" />
-      <button class="row-title" @click="state.open('clientInfo', person)">
-        {{ person.name }}<small v-if="person.phone">{{ person.phone }}</small>
+      <button class="row-title person" @click="state.open('clientInfo', person)">
+        <PersonAvatar :name="person.name" />
+        <span>{{ person.name }}<small v-if="person.phone">{{ person.phone }}</small></span>
       </button>
       <button v-if="state.can('calendar.write')" class="secondary" @click="state.open('booking', { client_ids: [person.id] })">
         <CalendarPlus /> Записать

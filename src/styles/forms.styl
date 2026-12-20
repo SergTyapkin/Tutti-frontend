@@ -16,10 +16,37 @@ input:not([type='checkbox']), textarea, select
     background #f5f6f8
 
 input[type='checkbox']
-  accent-color #e86a15
-  width 17px
-  height 17px
+  appearance none
+  display inline-grid
+  place-items center
+  flex none
+  cursor pointer
+  width 18px
+  height 18px
+  border 1.5px solid #adb3bd
+  border-radius 5px
   margin 0
+  transition border-color .14s
+
+  &::after
+    content ''
+    width 8px
+    height 4px
+    margin-top -2px
+    border solid var(--success)
+    border-width 0 0 2px 2px
+    transform rotate(-45deg) scale(0)
+    transition transform .14s ease-out
+
+  &:checked, &:hover:not(:disabled)
+    border-color var(--success)
+
+  &:checked::after
+    transform rotate(-45deg) scale(1)
+
+  &:disabled
+    opacity .6
+    cursor default
 
 textarea
   resize vertical

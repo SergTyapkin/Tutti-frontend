@@ -15,7 +15,7 @@ const state = useWorkspace()
     <div class="quick-switch" aria-label="Сменить сотрудника">
       <template v-for="person in state.employees" :key="person.id">
         <button
-          v-if="person.id !== state.session.employee.id"
+          v-if="person.active && person.id !== state.session.employee.id"
           :title="person.name"
           :aria-label="'Войти как ' + person.name"
           @click="state.open('switch', person)"
@@ -24,7 +24,7 @@ const state = useWorkspace()
         </button>
       </template>
     </div>
-    <button class="account" @click="state.open('account')">
+    <button class="account" aria-label="Аккаунт и смена сотрудника" @click="state.open('account')">
       <PersonAvatar :name="state.session.employee.name" />
       <span>{{ state.session.employee.name }}<small>{{ state.session.employee.position }}</small></span>
       <ChevronDown :size="16" />

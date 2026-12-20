@@ -8,7 +8,8 @@
   --line #e7e8eb
   --accent #ff7827
   --ink #1b1c21
-  --rail #f6f7f9
+  --success #218559
+  --rail #fbfaf8
   --accent-ink #a54308
   font-size 14px
   font-weight 500
@@ -134,8 +135,11 @@ button svg.lucide, a svg.lucide
   font-size 13px
   padding 5px 0
 
-  &:hover
+  &:hover:not(:disabled)
     text-decoration underline
+
+  &:disabled
+    color var(--muted)
 
 .muted, small
   color var(--muted)

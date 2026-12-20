@@ -1,0 +1,129 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { Plus } from '@lucide/vue'
+import { useWorkspace } from '../workspace.js'
+import { useSubmission } from '../shared/useSubmission.js'
+
+const state = useWorkspace()
+const route = useRoute()
+const { submit, error, busy } = useSubmission()
+const rows = ref([])
+const canEdit = state.can('positions.manage')
+const rights = [
+  ['clients.read', 'Просмотр клиентов'],
+  ['clients.write', 'Изменение клиентов'],
+  ['calendar.write', 'Записи в календаре'],
+  ['tasks.manage', 'Изменение всех задач'],
+  ['team.manage', 'Команда и лимиты'],
+]
+
+function addRow() {
+  rows.value.unshift({ name: '', permissions: [] })
+}
+
+onMounted(() => submit(async () => {
+  rows.value = await state.request('/positions')
+  if (route.query.create && canEdit) addRow()
+}))
+
+function toggle(row, permission, enabled) {
+  const values = new Set(row.permissions)
+  if (enabled) {
+    values.add(permission)
+    if (['clients.write', 'calendar.write'].includes(permission)) values.add('clients.read')
+  } else {
+    values.delete(permission)
+    if (permission === 'clients.read') {
+      values.delete('clients.write')
+      values.delete('calendar.write')
+    }
+  }
+  row.permissions = [...values]
+}
+
+async function restoreForm(positionId) {
+  const draft = state.employeeDraft
+  if (!draft) return
+  if (positionId) draft.position_id = positionId
+  await state.navigate('/team')
+  state.open(draft.id ? 'editEmployee' : 'newEmployee', { ...draft, restored: true })
+  state.employeeDraft = null
+}
+
+function save(row) {
+  submit(async () => {
+    const body = { name: row.name.trim(), permissions: row.permissions }
+    if (row.id) body.version = row.version
+    const saved = await state.request(row.id ? '/positions/' + row.id : '/positions', {
+      method: row.id ? 'PUT' : 'POST',
+      body,
+    })
+    if (!row.id && state.employeeDraft) {
+      await restoreForm(saved.id)
+      return
+    }
+    Object.assign(row, saved, { saved: true })
+    state.session = await state.request('/session')
+    await state.load()
+  })
+}
+</script>
+
+<template>
+  <section class="page">
+    <header class="page-header">
+      <h1>Должности и доступы</h1>
+      <button
+        v-if="canEdit"
+        class="primary"
+        :disabled="rows.some(row => !row.id)"
+        @click="addRow"
+      >
+        <Plus /> Новая должность
+      </button>
+    </header>
+    <button v-if="state.employeeDraft" class="link" @click="restoreForm()">Вернуться к сотруднику</button>
+    <p class="muted">Все сотрудники видят команду, занятость и задачи. Владелец сохраняет полный доступ при любой должности. Приём учеников включается в карточке сотрудника.</p>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+    <div v-if="state.can('team.manage')" class="matrix">
+      <table>
+        <thead>
+          <tr>
+            <th>Должность</th>
+            <th v-for="[permission, label] in rights" :key="permission">{{ label }}</th>
+            <th v-if="canEdit" />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in rows" :key="row.id || 'new'" @input="row.saved = false">
+            <td>
+              <input
+                v-if="canEdit"
+                v-model="row.name"
+                aria-label="Название должности"
+                placeholder="Название"
+                maxlength="120"
+              >
+              <strong v-else>{{ row.name }}</strong>
+            </td>
+            <td v-for="[permission, label] in rights" :key="permission">
+              <input
+                type="checkbox"
+                :aria-label="row.name + ' · ' + label"
+                :disabled="!canEdit"
+                :checked="row.permissions.includes(permission)"
+                @change="toggle(row, permission, $event.target.checked)"
+              >
+            </td>
+            <td v-if="canEdit">
+              <button class="link" :disabled="busy || !row.name.trim() || row.saved" @click="save(row)">
+                {{ row.saved ? 'Сохранено' : 'Сохранить' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</template>

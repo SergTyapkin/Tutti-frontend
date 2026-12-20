@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { LogOut } from '@lucide/vue'
+import { UserRound, Pencil, LogOut } from '@lucide/vue'
 import { api } from '../shared/api.js'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
@@ -40,18 +40,23 @@ function switchEmployee() {
   </form>
   <div v-else-if="type === 'employee'" class="form">
     <p>{{ data.position }}</p>
-    <p v-if="data.manager_id" class="muted">Руководитель · {{ state.employee(data.manager_id)?.name }}</p>
-    <button v-if="data.bookable && state.can('calendar.write')" class="primary" @click="state.open('booking', { employee_id: data.id })">
+    <p v-if="data.instruments.length">{{ data.instruments.join(' · ') }}</p>
+    <p v-if="!data.active" class="muted">Ожидает активации</p>
+    <button v-if="data.editable" class="secondary" @click="state.open('editEmployee', data)">
+      <Pencil /> Изменить сотрудника
+    </button>
+    <p v-if="data.manager_id" class="muted">Прямой руководитель · {{ state.employee(data.manager_id)?.name }}</p>
+    <button v-if="data.active && data.bookable && state.can('calendar.write')" class="primary" @click="state.open('booking', { employee_id: data.id })">
       Записать клиента
     </button>
-    <button class="secondary" @click="state.open('task', { assignee_id: data.id })">Назначить задачу</button>
-    <button v-if="data.id !== state.session.employee.id" class="link" @click="state.open('switch', data)">Сменить сотрудника</button>
+    <button v-if="data.active" class="secondary" @click="state.open('task', { assignee_id: data.id })">Назначить задачу</button>
+    <button v-if="data.active && data.id !== state.session.employee.id" class="link" @click="state.open('switch', data)">Сменить сотрудника</button>
   </div>
   <div v-else class="form">
-    <p class="muted">{{ state.session.organization }} · {{ state.session.timezone }}</p>
+    <button class="secondary" @click="state.navigate('/account')"><UserRound /> Открыть мой профиль</button>
     <div class="results">
       <button
-        v-for="person in state.employees"
+        v-for="person in state.employees.filter(item => item.active)"
         :key="person.id"
         class="result"
         :disabled="person.id === state.session.employee.id"

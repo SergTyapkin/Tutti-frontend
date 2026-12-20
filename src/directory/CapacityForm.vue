@@ -5,7 +5,7 @@ import { useSubmission } from '../shared/useSubmission.js'
 
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
-const teachers = state.employees.filter(person => person.bookable)
+const teachers = state.employees.filter(person => person.active && person.bookable)
 const defaultCapacity = ref(state.session.default_capacity)
 const limits = reactive(Object.fromEntries(teachers.map(person => [person.id, person.capacity ?? ''])))
 
@@ -25,7 +25,7 @@ function save() {
 
 <template>
   <form class="form" @submit.prevent="save">
-    <label>Лимит организации
+    <label>Стандартный лимит учеников на занятии
       <input
         v-model="defaultCapacity"
         type="number"

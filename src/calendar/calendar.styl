@@ -7,7 +7,7 @@
   min-width 0
   min-height 0
 
-.day-toolbar, .date-control, .day-buttons, .teacher, .day-tasks
+.day-toolbar, .day-buttons, .teacher, .date-trigger, .date-panel header
   display flex
   align-items center
 
@@ -16,72 +16,101 @@
   padding 25px 26px 23px
   flex-wrap wrap
 
-.date-control
-  position relative
-  gap 10px
-  color var(--muted)
-  font-size 13px
-
-  h1
-    color #1d2027
-
-  input
-    position absolute
-    inset 0
-    opacity 0
-    cursor pointer
-    height 100%
-
-    &::-webkit-calendar-picker-indicator
-      position absolute
-      inset 0
-      width 100%
-      height 100%
-      cursor pointer
-
-  &:focus-within
-    outline 2px solid #ffab74
-    outline-offset 5px
-
 .day-buttons
   gap 2px
-  border 1px solid var(--line)
-  border-radius 10px
 
   .today
     font-size 13px
-    padding 7px 5px
-    font-weight 650
+    padding 8px 18px
+    margin-right 8px
+    border 1px solid #d5d7dc
+    border-radius 22px
+    font-weight 700
 
     &:hover
-      color var(--accent-ink)
+      background var(--rail)
+      border-color #bbbfc7
+
+  .icon
+    border-radius 50%
+
+.weekday
+  font-size 13px
+  color var(--muted)
+  margin-left -10px
+
+.date-trigger
+  gap 7px
+  font-weight 750
+  font-size 23px
+  letter-spacing -.035em
+  border-radius 6px
+
+  &:hover
+    color var(--accent-ink)
+
+.date-panel
+  width 310px
+  max-width calc(100vw - 20px)
+  max-height calc(100dvh - 20px)
+
+  header
+    padding 5px 5px 0 12px
+
+  .month-title
+    margin-right auto
+    font-weight 750
+    padding 6px 0
+
+    &::first-letter
+      text-transform uppercase
+
+.picker-grid
+  display grid
+  grid-template-columns repeat(7, 1fr)
+  padding 6px 4px
+  justify-items center
+  align-items center
+  gap 3px 0
+  font-size 13px
+
+  span
+    color var(--muted)
+    padding 6px 0
+    font-size 12px
+
+  button
+    text-align center
+    width 34px
+    height 34px
+    border-radius 50%
+
+    &.outside
+      color #9a9ea8
+
+    &:hover
+      background #f4f3f1
+
+    &.current
+      box-shadow inset 0 0 0 1px var(--accent)
+
+    &[aria-pressed='true']
+      color #311707
+      font-weight 750
+      background var(--accent)
+
+  &.months
+    grid-template-columns repeat(3, 1fr)
+    gap 10px 0
+    padding-block 20px
+
+    button
+      width 80px
+      height 43px
+      border-radius 12px
 
 .new-booking
   margin-left auto
-
-.day-tasks
-  margin 0 26px 16px
-  gap 9px
-  font-size 12px
-  color var(--muted)
-  overflow-x auto
-  scrollbar-width thin
-  flex none
-
-  button
-    flex none
-    white-space nowrap
-    padding 6px 10px
-    background #f5f6f8
-    color #545965
-    border-radius 7px
-
-    &:hover
-      background #edeef2
-
-    strong
-      color #2c3038
-      margin-right 4px
 
 .grid-scroll
   min-height 0
@@ -90,8 +119,10 @@
   scrollbar-width thin
   border-top 1px solid var(--line)
   overscroll-behavior contain
+  scroll-padding 85px 10px 12px var(--gutter)
 
 .day-grid
+  animation reveal .18s ease-out
   display grid
   grid-template-columns var(--gutter) repeat(var(--columns), minmax(166px, 1fr))
   min-width 100%
@@ -182,7 +213,7 @@
     svg
       opacity 1
 
-  &:disabled
+  &.closed
     background repeating-linear-gradient(135deg, #f8f9fa 0 5px, #f0f1f3 5px 6px)
 
 .lesson
@@ -195,12 +226,22 @@
   gap 5px
   color var(--lesson-text)
   border-radius 8px
-  padding 9px 10px 7px 12px
+  padding 6px 8px 4px 9px
   background var(--lesson-bg)
   font-size 12px
   border-left 3px solid var(--stripe)
   overflow hidden
   text-align left
+
+  &[data-kind='break']
+    --lesson-bg #f1f2f4
+    --lesson-text #505661
+    --stripe #a2aab6
+
+  &[data-kind='other']
+    --lesson-bg #fff7d9
+    --lesson-text #725617
+    --stripe #e4b931
 
   strong, > span
     max-width 100%
@@ -232,6 +273,45 @@
     width 100%
     justify-content space-between
 
+.task-marker
+  position absolute
+  left 8px
+  right calc(8px + var(--inset))
+  display flex
+  align-items center
+  color #3574bf
+  height 21px
+
+  &::before
+    content ''
+    flex 1
+    height 2px
+    border-radius 3px
+    background currentColor
+    box-shadow 0 0 0 1px rgba(255,255,255,.55)
+    transition height .13s
+
+  svg
+    background white
+    border-radius 50%
+    stroke-width 2.2
+    transition transform .14s
+
+  &.reverse
+    flex-direction row-reverse
+    left calc(8px + var(--inset))
+    right 8px
+
+  &.is-linked, &:hover
+    z-index 1
+    filter drop-shadow(0 0 4px #75a8ee)
+
+    &::before
+      height 3px
+
+    svg
+      transform scale(1.16)
+
 @media (min-width: 1560px)
   .calendar
     --hour 84px
@@ -241,36 +321,31 @@
     font-size 14px
 
   .lesson
-    padding 12px 14px
+    padding 7px 9px
 
   .lesson .lesson-time, .teacher small
     font-size 12px
 
 @media (max-width: 1250px)
-  .date-control > span
+  .weekday
     display none
 
   .day-toolbar
     padding 20px 16px
     gap 12px
 
-  .day-tasks
-    margin-inline 16px
 
 @media (max-width: 740px)
   .calendar
     --gutter 51px
     --hour 76px
 
-  .date-control
-    gap 6px
-
-    h1
-      font-size 21px
+  .date-trigger
+    font-size 20px
 
   .day-toolbar
-    gap 12px
-    padding 15px 14px
+    gap 10px
+    padding 12px 14px
     display grid
     grid-template-columns 1fr auto
 
@@ -280,15 +355,81 @@
     min-height 36px
     padding 8px 12px
 
-  .day-buttons
-    justify-content space-between
+  .date-picker
     grid-column 1 / -1
 
   .teacher, .time-head
     min-height 66px
 
-  .day-tasks
-    margin 0 14px 12px
 
   .time-axis div
     font-size 11px
+
+.instrument-mark
+  display inline-flex
+  align-items center
+  min-width 0
+  gap 3px
+
+.teacher-instruments
+  display flex
+  align-items center
+  flex-wrap wrap
+  gap 7px
+
+.lesson.passed
+  opacity .58
+
+  &:hover, &:focus-visible
+    opacity 1
+
+.lesson-details
+  flex 1
+  min-height 0
+  width 100%
+  overflow hidden
+  line-height 17px
+
+  strong, > span
+    display block
+    overflow hidden
+    text-overflow ellipsis
+    white-space nowrap
+
+  > span
+    font-size 11px
+
+  &.compact
+    line-height 14px
+
+    strong
+      font-size 11px
+
+.lesson .lesson-time
+  justify-content flex-start
+
+  .seats
+    margin-left auto
+
+  > span
+    overflow hidden
+    text-overflow ellipsis
+
+.now-line, .now-clock
+  position absolute
+  z-index 1
+  pointer-events none
+
+.now-line
+  left 0
+  right 0
+  border-top 1px solid #e46725
+
+.time-axis .now-clock
+  right 1px
+  transform translateY(-50%)
+  padding 1px 5px
+  border-radius 5px
+  background #fff1e5
+  color #934405
+  font-size 11px

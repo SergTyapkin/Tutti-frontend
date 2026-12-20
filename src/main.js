@@ -11,7 +11,12 @@ const router = createRouter({
     { path: '/', name: 'calendar', component: CalendarPage },
     { path: '/clients', name: 'clients', component: () => import('./directory/ClientsPage.vue') },
     { path: '/team', name: 'team', component: () => import('./directory/TeamPage.vue') },
-    { path: '/tasks', name: 'tasks', component: () => import('./tasks/TasksPage.vue') },
+    { path: '/tasks', redirect: '/' },
+    { path: '/invite', name: 'invite', component: () => import('./account/InvitePage.vue') },
+    { path: '/settings', name: 'settings', component: () => import('./account/SettingsPage.vue') },
+    { path: '/settings/bots', name: 'bots', component: () => import('./account/BotSettings.vue') },
+    { path: '/account', name: 'account', component: () => import('./account/ProfilePage.vue') },
+    { path: '/positions', name: 'positions', component: () => import('./directory/PositionsPage.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

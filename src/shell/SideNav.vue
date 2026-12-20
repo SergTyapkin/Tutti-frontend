@@ -1,5 +1,5 @@
 <script setup>
-import { CalendarDays, UsersRound, ContactRound, ListChecks, LogOut } from '@lucide/vue'
+import { CalendarDays, UsersRound, ContactRound, Settings } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 
 const state = useWorkspace()
@@ -18,7 +18,6 @@ const state = useWorkspace()
       <ContactRound /><span>Клиенты</span>
     </RouterLink>
     <RouterLink to="/team" class="nav-link" title="Команда"><UsersRound /><span>Команда</span></RouterLink>
-    <RouterLink to="/tasks" class="nav-link" title="Задачи"><ListChecks /><span>Задачи</span></RouterLink>
-    <button class="nav-link exit" title="Выйти" @click="state.logout()"><LogOut /><span>Выйти</span></button>
+    <RouterLink to="/settings" class="nav-link settings-link" title="Настройки"><Settings /><span>Настройки</span></RouterLink>
   </nav>
 </template>

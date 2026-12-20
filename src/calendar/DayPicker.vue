@@ -1,0 +1,103 @@
+<script setup>
+import { computed, ref, useId, useTemplateRef } from 'vue'
+import { ChevronLeft, ChevronRight, ChevronDown } from '@lucide/vue'
+import { changeDay, formatDay } from '../shared/time.js'
+import { useWorkspace } from '../workspace.js'
+
+const state = useWorkspace()
+const panel = useTemplateRef('panel')
+const trigger = useTemplateRef('trigger')
+const id = useId()
+const month = ref('')
+const mode = ref('days')
+const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const months = Array.from({ length: 12 }, (_, i) =>
+  new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(new Date(2026, i, 1)),
+)
+const days = computed(() => {
+  if (!month.value) return []
+  const shift = (new Date(month.value + 'T12:00Z').getUTCDay() + 6) % 7
+  return Array.from({ length: 42 }, (_, i) => changeDay(month.value, i - shift))
+})
+
+function onOpen(event) {
+  if (event.newState !== 'open') return
+  mode.value = 'days'
+  month.value = state.day.slice(0, 7) + '-01'
+  const box = trigger.value.getBoundingClientRect()
+  const left = Math.max(10, Math.min(window.innerWidth - 320, box.left))
+  panel.value.style.left = left + 'px'
+  panel.value.style.top = Math.min(box.bottom + 10, Math.max(10, window.innerHeight - 365)) + 'px'
+}
+
+function move(delta) {
+  const date = new Date(month.value + 'T12:00Z')
+  date.setUTCMonth(date.getUTCMonth() + delta * (mode.value === 'months' ? 12 : 1))
+  month.value = date.toISOString().slice(0, 10)
+}
+
+function chooseMonth(index) {
+  month.value = month.value.slice(0, 5) + String(index + 1).padStart(2, '0') + '-01'
+  mode.value = 'days'
+}
+
+function choose(day) {
+  panel.value.hidePopover()
+  state.load(day)
+}
+</script>
+
+<template>
+  <div class="date-picker">
+    <button
+      ref="trigger"
+      :popovertarget="id"
+      class="date-trigger"
+      aria-label="Выбрать дату"
+    >
+      {{ formatDay(state.day, { day: 'numeric', month: 'long', year: 'numeric' }).replace(' г.', '') }}
+      <ChevronDown :size="19" />
+    </button>
+    <div
+      :id="id"
+      ref="panel"
+      class="date-panel"
+      popover="auto"
+      @beforetoggle="onOpen"
+    >
+      <header>
+        <button class="month-title" @click="mode = mode === 'days' ? 'months' : 'days'">
+          {{ mode === 'days' && month ? formatDay(month, { month: 'long', year: 'numeric' }).replace(' г.', '') : month.slice(0, 4) }}
+          <ChevronDown :size="15" />
+        </button>
+        <button class="icon" aria-label="Назад" @click="move(-1)"><ChevronLeft /></button>
+        <button class="icon" aria-label="Вперёд" @click="move(1)"><ChevronRight /></button>
+      </header>
+      <Transition name="fade" mode="out-in">
+        <div v-if="mode === 'days'" :key="month" class="picker-grid">
+          <span v-for="label in weekdays" :key="label">{{ label }}</span>
+          <button
+            v-for="day in days"
+            :key="day"
+            :aria-label="day"
+            :aria-pressed="day === state.day"
+            :class="{ outside: day.slice(0, 7) !== month.slice(0, 7), current: day === state.today }"
+            @click="choose(day)"
+          >
+            {{ Number(day.slice(-2)) }}
+          </button>
+        </div>
+        <div v-else :key="'months' + month" class="picker-grid months">
+          <button
+            v-for="(label, index) in months"
+            :key="label"
+            :aria-pressed="index + 1 === Number(month.slice(5, 7))"
+            @click="chooseMonth(index)"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </Transition>
+    </div>
+  </div>
+</template>

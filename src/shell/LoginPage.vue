@@ -5,7 +5,7 @@ import { api, errorText } from '../shared/api.js'
 import { useWorkspace } from '../workspace.js'
 
 const state = useWorkspace()
-const login = ref('')
+const phone = ref('')
 const password = ref('')
 const visible = ref(false)
 const busy = ref(false)
@@ -17,7 +17,7 @@ async function submit() {
   try {
     const session = await api('/session', {
       method: 'POST',
-      body: { login: login.value.trim(), password: password.value },
+      body: { phone: phone.value.trim(), password: password.value },
     })
     await state.enter(session)
   } catch (error) {
@@ -46,9 +46,11 @@ async function submit() {
       <div class="brand compact-brand"><img src="/tutti.png" alt="">Tutti</div>
       <h1>Вход в Tutti</h1>
       <p class="muted">Используйте аккаунт сотрудника</p>
-      <label>Логин
+      <label>Телефон
         <input
-          v-model="login"
+          v-model="phone"
+          type="tel"
+          placeholder="+7 900 000-00-00"
           required
           autocomplete="username"
           maxlength="120"

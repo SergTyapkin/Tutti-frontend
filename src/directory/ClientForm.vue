@@ -5,21 +5,24 @@ import { useSubmission } from '../shared/useSubmission.js'
 
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
-const name = ref('')
-const phone = ref('')
+const client = state.modal.data
+const name = ref(client.name || '')
+const phone = ref(client.phone || '')
 const booking = state.modal.data.booking
 
 function save() {
   submit(async () => {
-    const client = await state.request('/clients', {
-      method: 'POST',
-      body: { name: name.value, phone: phone.value || null },
+    const body = { name: name.value, phone: phone.value || null }
+    if (client.id) body.version = client.version
+    const saved = await state.request(client.id ? '/clients/' + client.id : '/clients', {
+      method: client.id ? 'PUT' : 'POST',
+      body,
     })
     await state.load()
     if (booking) {
-      state.open('booking', { ...booking, client_ids: [...booking.client_ids, client.id] })
+      state.open('booking', { ...booking, client_ids: [...booking.client_ids, saved.id] })
     } else {
-      state.open('clientInfo', client)
+      state.open('clientInfo', saved)
     }
   })
 }
@@ -49,7 +52,7 @@ function save() {
       >
         Назад
       </button>
-      <button class="primary" :disabled="busy || !name">Создать</button>
+      <button class="primary" :disabled="busy || !name">{{ client.id ? 'Сохранить' : 'Создать' }}</button>
     </div>
   </form>
 </template>

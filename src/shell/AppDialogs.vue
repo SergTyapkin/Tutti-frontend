@@ -10,6 +10,8 @@ import EmployeeForm from '../directory/EmployeeForm.vue'
 import AccountPanel from './AccountPanel.vue'
 import SearchPanel from './SearchPanel.vue'
 
+import PhoneDialog from '../account/PhoneDialog.vue'
+
 const state = useWorkspace()
 const dialog = useTemplateRef('dialog')
 const { type, data } = state.modal
@@ -18,7 +20,10 @@ const dialogs = {
   task: [data.id ? 'Задача' : 'Новая задача', TaskForm],
   capacity: ['Лимиты занятий', CapacityForm],
   client: ['Новый клиент', ClientForm],
+  editClient: ['Изменить клиента', ClientForm],
+  editEmployee: ['Изменить сотрудника', EmployeeForm],
   clientInfo: [data.name, SearchPanel],
+  verifyPhone: [data.provider ? 'Привязать мессенджер' : 'Изменить телефон', PhoneDialog],
   account: ['Мой аккаунт', AccountPanel],
   switch: ['Сменить сотрудника', AccountPanel],
   employee: [data.name, AccountPanel],
@@ -37,7 +42,7 @@ onMounted(() => dialog.value.showModal())
     aria-labelledby="modal-heading"
     @cancel.prevent="state.close()"
   >
-    <header>
+    <header v-if="type !== 'booking'">
       <h2 id="modal-heading">{{ title }}</h2>
       <button aria-label="Закрыть" class="icon" @click="state.close()"><X /></button>
     </header>

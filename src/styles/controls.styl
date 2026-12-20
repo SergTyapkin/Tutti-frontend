@@ -1,0 +1,333 @@
+.workspace, .directory-row, .task-row, .task-list .empty, .join-page .form > div, .booking-form > .participants
+  animation reveal .16s ease-out
+
+.choice, .field
+  display grid
+  min-width 0
+  gap 6px
+
+.field
+  font-weight 700
+  font-size 13px
+
+.field-title, .choice-trigger, .choice-options button, .booking-header, .advanced > button, .link-status, .success
+  display flex
+  align-items center
+  justify-content space-between
+  gap 8px
+
+.choice-trigger
+  background white
+  border 1px solid #dfe2e7
+  border-radius 9px
+  padding 10px 12px
+  font-weight 550
+  font-size 14px
+  width 100%
+  min-height 42px
+
+  > span
+    overflow hidden
+    text-overflow ellipsis
+    white-space nowrap
+
+  &:hover:not(:disabled), &[aria-expanded='true']
+    border-color #b9bec6
+
+  &:focus
+    outline none
+
+  &:focus-visible
+    box-shadow inset 0 0 0 2px #778799
+
+  &:disabled
+    opacity .6
+
+  svg
+    color var(--muted)
+
+.choice.compact .choice-trigger
+  min-height 0
+  font inherit
+  background transparent
+  border none
+  border-radius 5px
+  gap 4px
+  padding 0
+
+.choice-trigger, .advanced > button, .done-toggle
+  svg
+    transition transform .16s
+
+  &[aria-expanded='true'] svg
+    transform rotate(180deg)
+
+.choice-options, .date-panel
+  position fixed
+  inset auto
+  margin 0
+  border 1px solid #e8e8e9
+  background white
+  color var(--ink)
+  box-shadow 0 12px 40px rgba(27,30,35,.12), 0 2px 6px rgba(27,30,35,.05)
+  border-radius 15px
+  padding 6px
+  overscroll-behavior contain
+  scrollbar-width thin
+  opacity 0
+  transform translateY(-4px) scale(.99)
+  transition opacity .13s, transform .13s, display .13s allow-discrete, overlay .13s allow-discrete
+
+  &:popover-open
+    opacity 1
+    transform none
+
+.choice-options
+  font-size 14px
+  font-weight 550
+  letter-spacing normal
+
+  button
+    width 100%
+    border-radius 9px
+    padding 10px 12px
+    text-align left
+    overflow-wrap anywhere
+    white-space normal
+
+    &:hover:not(:disabled), &:focus-visible
+      outline none
+      background #f3f4f6
+
+    &[aria-selected='true']
+      background #fff1e6
+      color #8f3d09
+      font-weight 700
+
+    &:disabled
+      opacity .5
+
+@starting-style
+  .choice-options:popover-open, .date-panel:popover-open
+    opacity 0
+    transform translateY(-4px) scale(.99)
+
+.booking-header
+  h2
+    display flex
+    flex-wrap wrap
+    align-items center
+    gap 6px
+
+  .choice-trigger
+    color var(--accent-ink)
+
+.advanced
+  border-top 1px solid var(--line)
+
+  > button
+    width 100%
+    padding 13px 0 3px
+    font-size 13px
+    font-weight 700
+
+  > .form
+    margin-top 12px
+
+    &.fade-enter-active, &.fade-leave-active
+      overflow clip
+      max-height 320px
+      transition max-height .2s ease, opacity .15s, margin-top .18s
+
+    &.fade-enter-from, &.fade-leave-to
+      max-height 0
+      margin-top 0
+
+.share-link canvas
+  justify-self center
+  max-width 100%
+  height auto
+
+.join-page
+  display grid
+  place-items center
+  min-height 100dvh
+  padding 24px 12px
+  background var(--rail)
+
+  > .form
+    padding clamp(18px, 5vw, 36px)
+    width 440px
+    max-width 100%
+    background white
+    border 1px solid var(--line)
+    border-radius 20px
+
+  .brand
+    height auto
+    padding 0
+    margin 0 0 12px
+
+.bot-actions
+  display grid
+  grid-template-columns repeat(2, 1fr)
+  gap 10px
+
+.preferences
+  max-width 540px
+
+  .result svg:last-child
+    margin-left auto
+    width 18px
+
+  > .form
+    border-bottom 1px solid var(--line)
+    padding-bottom 24px
+    margin-bottom 24px
+
+  h2
+    font-size 17px
+
+.link-status
+  justify-content flex-start
+
+  > span:first-child
+    min-width 90px
+
+.success
+  justify-content flex-start
+  color var(--success)
+
+.notice
+  position sticky
+  bottom 8px
+  padding 12px 16px
+  margin-top 18px
+  max-width 540px
+  color white
+  background var(--ink)
+  border-radius 10px
+
+.matrix
+  overflow auto
+  margin-top 22px
+  scrollbar-width thin
+
+  table
+    border-collapse collapse
+    width 100%
+    font-size 13px
+
+  th, td
+    border-bottom 1px solid var(--line)
+    text-align center
+    padding 12px 8px
+
+    &:first-child
+      text-align left
+      min-width 158px
+      width 24%
+
+  th
+    font-size 12px
+    color var(--muted)
+
+  td input[type='checkbox']
+    vertical-align middle
+
+  .link:disabled
+    color var(--muted)
+
+.card-fields
+  margin 0
+  display grid
+  grid-template-columns auto 1fr
+  gap 10px 16px
+
+  dt
+    color var(--muted)
+
+  dd
+    overflow-wrap anywhere
+    margin 0
+    font-weight 650
+
+.nav-link
+  position relative
+
+@media (max-width: 520px)
+  .booking-header h2
+    font-size 17px
+
+  .join-page
+    grid-template-columns minmax(0, 1fr)
+
+.page-enter-active, .page-leave-active, .fade-enter-active, .fade-leave-active,
+.modal-enter-active, .modal-leave-active, .rows-enter-active, .rows-move
+  transition opacity .15s ease, transform .15s ease
+
+.page-leave-active, .fade-leave-active
+  transition-duration .09s
+
+.modal-leave-active
+  pointer-events none
+
+.modal-enter-active::backdrop, .modal-leave-active::backdrop
+  transition opacity .14s
+
+.modal-enter-from::backdrop, .modal-leave-to::backdrop
+  opacity 0
+
+.page-enter-from, .fade-enter-from, .rows-enter-from
+  opacity 0
+  transform translateY(4px)
+
+.page-leave-to, .fade-leave-to
+  opacity 0
+
+.modal-enter-from, .modal-leave-to
+  opacity 0
+  transform translateY(5px) scale(.986)
+
+@keyframes reveal
+  from
+    opacity 0
+    transform translateY(3px)
+  to
+    opacity 1
+    transform none
+
+.alert, .notice, .join-page > form, .login-form, .participant-list, .lesson, .task-marker,
+.dialog > .form, .booking-form > .field, .booking-form > label,
+.matrix tr, .preferences > .form, .results > .result
+  animation reveal .16s ease-out
+
+@media (prefers-reduced-motion: reduce)
+  dialog::backdrop
+    transition none !important
+
+.profile-name, .profile-phone
+  position relative
+  display flex
+  align-items center
+  gap 8px
+
+.profile-name
+  input
+    padding-right 44px
+
+  .icon
+    position absolute
+    right 4px
+    color var(--success)
+
+.password-editor
+  animation reveal .16s ease-out
+
+.choice-options .choice-action
+  margin-top 5px
+  border-top 1px solid var(--line)
+  color var(--accent-ink)
+
+.bot-config
+  margin-top 20px

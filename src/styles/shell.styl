@@ -17,25 +17,24 @@
   isolation isolate
   overflow hidden
 
-  &::after
+  &::before, &::after
     content ''
     position absolute
-    height 3px
-    left 6px
-    right 6px
-    bottom 0
-    border-radius 100%
-    background linear-gradient(90deg, transparent, #ff8136 33%, #ffad63 50%, #ff7827 77%, transparent)
-    box-shadow 0 -3px 21px 3px rgba(255, 108, 24, .45)
+    left calc(50% - 227px)
+    width 454px
+    background-repeat no-repeat
+    pointer-events none
     z-index -1
 
   &::before
-    content ''
-    position absolute
-    inset auto 0 0
-    height 180px
-    background radial-gradient(ellipse at 50% 110%, rgba(245, 106, 23, .18), transparent 68%)
-    z-index -1
+    top calc(100% - 349px)
+    height 199px
+    background-image url('/sidebar-upper.svg')
+
+  &::after
+    top calc(100% - 333px)
+    height 212px
+    background-image url('/sidebar-lower.svg')
 
 .brand
   display inline-flex
@@ -75,7 +74,7 @@
     background #35302e
     color #ff9855
 
-.exit
+.settings-link
   margin-top auto
   color #b4b6bf
 
@@ -161,17 +160,10 @@
 
 .tasks-rail
   min-height 0
-  background var(--rail)
+  background #fff5ea
   border-left 1px solid var(--line)
   overflow auto
   scrollbar-width thin
-
-.workspace:has(.task-list.full)
-  .content
-    grid-column 2 / -1
-
-  .tasks-rail
-    display none
 
 .page
   overflow auto
@@ -333,7 +325,7 @@
     grid-template-columns minmax(0, 1fr)
     grid-template-rows 60px minmax(0, 1fr) 64px
 
-    .topbar, .content, &:has(.task-list.full) .content
+    .topbar, .content
       grid-column 1
 
   .topbar
@@ -356,13 +348,16 @@
     justify-content space-evenly
     padding 0 8px 3px
 
-    .brand, .exit
+    .brand
       display none
+
+    .settings-link
+      margin-top 0
 
     .nav-link
       flex-direction column
       gap 3px
-      width 24%
+      width 20%
       padding 6px 0
       font-size 10px
 
@@ -385,3 +380,36 @@
   .directory-row
     font-size 13px
     padding 13px 2px
+
+.tasks-toggle
+  display none
+
+@media (max-width: 1100px)
+  .tasks-toggle
+    display inline-flex
+    position fixed
+    right 15px
+    bottom 18px
+    background #fff1e0
+    z-index 4
+    box-shadow 0 2px 10px #21212925
+
+  .tasks-rail.is-open
+    display block
+    position fixed
+    top 74px
+    right 0
+    bottom 64px
+    width 330px
+    max-width calc(100vw - 42px)
+    z-index 5
+    box-shadow -6px 6px 24px #21212920
+    animation reveal .16s ease-out
+
+@media (max-width: 740px)
+  .tasks-toggle
+    bottom 76px
+
+  .tasks-rail.is-open
+    top 60px
+    bottom 120px
