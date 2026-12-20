@@ -1,16 +1,11 @@
+@import './theme.styl'
 @import './forms.styl'
 
 :root
   font-family 'Manrope Variable', system-ui, sans-serif
   font-synthesis none
-  color #22242b
-  --muted #6b717e
-  --line #e7e8eb
-  --accent #ff7827
-  --ink #1b1c21
-  --success #218559
-  --rail #fbfaf8
-  --accent-ink #a54308
+  color var(--text)
+  background var(--surface)
   font-size 14px
   font-weight 500
   line-height 1.45
@@ -92,11 +87,11 @@ button svg.lucide, a svg.lucide
 .icon
   width 34px
   height 34px
-  color #626977
+  color var(--muted)
 
   &:hover
     color var(--ink)
-    background #edf0f3
+    background var(--hover)
 
 .icon svg, .primary svg, .secondary svg
   width 19px
@@ -118,13 +113,13 @@ button svg.lucide, a svg.lucide
     background #ff9048
 
 .secondary
-  border 1px solid #dfe1e6
-  background white
+  border 1px solid var(--field-edge)
+  background var(--panel)
 
   &:hover, &[aria-pressed='true']
     color var(--accent-ink)
     border-color #ffab74
-    background #fff5eb
+    background light-dark(#fff5eb, #432d22)
 
 .danger
   color white
@@ -163,8 +158,8 @@ small
 
 .alert
   padding 12px 16px
-  color #992824
-  background #fff1ed
+  color var(--danger-text)
+  background var(--danger-tint)
   border-radius 9px
   font-size 13px
 
@@ -181,30 +176,111 @@ small
   font-weight 800
   font-size 12px
   letter-spacing -.02em
-  background #ffe2cc
-  color #974318
+  background light-dark(#ffe2cc, #563727)
+  color light-dark(#974318, #ffba90)
 
   &[data-tone='1']
-    background #d9e3fc
-    color #365899
+    background light-dark(#d9e3fc, #344767)
+    color light-dark(#365899, #b0ceff)
 
   &[data-tone='2']
-    background #d4eee5
-    color #236449
+    background light-dark(#d4eee5, #244940)
+    color light-dark(#236449, #9ae5c9)
 
   &[data-tone='3']
-    background #f7dce5
-    color #8d3f60
+    background light-dark(#f7dce5, #583846)
+    color light-dark(#8d3f60, #f8b5d3)
 
   &[data-tone='4']
-    background #e9dffb
-    color #6a4296
+    background light-dark(#e9dffb, #42345a)
+    color light-dark(#6a4296, #d7b8ff)
 
   &[data-tone='5']
-    background #f8eabd
+    background light-dark(#f8eabd, #514522)
     color #725724
 
 @media (prefers-reduced-motion: reduce)
   *, *::before, *::after
     transition none !important
     animation none !important
+
+*
+  scrollbar-width thin
+  scrollbar-color var(--scrollbar) transparent
+
+.sr-only
+  position absolute
+  width 1px
+  height 1px
+  overflow hidden
+  clip-path inset(50%)
+
+.clients-table
+  border-collapse collapse
+  width 100%
+
+  th, td
+    text-align left
+    padding 10px 6px
+    border-bottom 1px solid var(--line)
+
+  th
+    color var(--muted)
+    font-size 12px
+
+  th[aria-sort='none'] span
+    opacity .25
+
+  td:nth-child(3)
+    width 1%
+    white-space nowrap
+
+  tr.highlighted
+    background var(--rail)
+
+.client-status
+  color var(--muted)
+  font-size 12px
+
+  &[data-status='booked']
+    color var(--success)
+
+.client-comment
+  white-space pre-wrap
+
+.booking-picker .task-deadline
+  width 100%
+  min-height 40px
+  margin 0
+  padding 8px 10px
+  border 1px solid var(--field-edge)
+  border-radius 8px
+  color inherit
+  font-size inherit
+
+.clock-only .time-options
+  position static
+  flex-basis 100%
+
+.clock-only .deadline-clock
+  flex-wrap wrap
+
+.clock-only .deadline-clock input
+  flex 1
+
+@media (max-width: 520px)
+  .booking-form .date-fields .field:first-child
+    grid-column 1 / -1
+
+  .clients-table .person
+    gap 6px
+
+  .clients-table .avatar, .clients-table .secondary span
+    display none
+
+.task-error-mobile
+  display none
+
+@media (max-width: 1100px)
+  .task-error-mobile
+    display block

@@ -3,7 +3,6 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { Check, Pencil } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { shortTime } from '../shared/time.js'
-import { errorText } from '../shared/api.js'
 
 import DeadlinePicker from './DeadlinePicker.vue'
 
@@ -14,10 +13,10 @@ const props = defineProps({
 const state = useWorkspace()
 const row = useTemplateRef('row')
 const editor = useTemplateRef('editor')
-const editing = ref('')
+const descriptionEditor = useTemplateRef('descriptionEditor')
+const editing = ref(false)
 const draft = ref({})
-const busy = ref(false)
-const completing = ref(false)
+const busy = computed(() => state.pendingTasks.has(props.task.id))
 const linked = computed(() => state.focusedTask === props.task.id)
 
 watch(linked, async focused => {
@@ -26,53 +25,38 @@ watch(linked, async focused => {
   if (!row.value?.matches(':hover')) row.value?.scrollIntoView({ block: 'nearest' })
 }, { immediate: true })
 
-async function edit() {
+async function edit(field) {
   if (!props.task.editable || busy.value) return
-  const { title, version } = props.task
-  draft.value = { title, version }
-  editing.value = 'title'
+  const { title, description, version } = props.task
+  draft.value = { title, description, version }
+  editing.value = true
   await nextTick()
-  editor.value?.select()
+  const input = field === 'description' ? descriptionEditor.value : editor.value
+  input?.focus()
+  if (field === 'title') input?.select()
 }
 
-function saveTitle() {
-  if (editing.value !== 'title') return
-  const title = draft.value.title.trim()
-  editing.value = ''
-  if (title && title !== props.task.title) update({ title, version: draft.value.version })
+function saveText() {
+  if (!editing.value) return
+  editing.value = false
+  const title = draft.value.title.trim() || props.task.title
+  const description = draft.value.description.trim()
+  if (title !== props.task.title || description !== props.task.description) {
+    update({ title, description, version: draft.value.version })
+  }
+}
+
+function leaveEditor(event) {
+  if (!event.target.matches('textarea.task-edit')) return
+  if (!event.currentTarget.contains(event.relatedTarget)) saveText()
 }
 
 function saveDeadline(date, time) {
   update({ due_date: date || null, due_time: date && time ? time : null })
 }
 
-async function update(changes) {
-  if (busy.value || !props.task.editable) return
-  const { id, title, description, assignee_id, due_date, due_time, version, completed } = props.task
-  busy.value = true
-  try {
-    const saved = await state.request('/tasks/' + id, {
-      method: 'PUT',
-      body: { title, description, assignee_id, due_date, due_time, version, completed, ...changes },
-    })
-
-    if (changes.completed) {
-      completing.value = true
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        await new Promise(resolve => setTimeout(resolve, 460))
-      }
-      if (state.selectedTask === id) state.selectedTask = null
-      if (state.hoveredTask === id) state.focusTask(null)
-    }
-    const index = state.tasks.findIndex(item => item.id === id)
-    if (index >= 0 && state.tasks[index].version <= saved.version) state.tasks[index] = saved
-    if ('due_date' in changes) await state.load()
-  } catch (reason) {
-    if (reason.status === 409) await state.load()
-    state.error = errorText(reason)
-  } finally {
-    busy.value = false
-  }
+function update(changes) {
+  return state.updateTask(props.task, changes)
 }
 </script>
 
@@ -80,7 +64,7 @@ async function update(changes) {
   <article
     ref="row"
     class="task-row"
-    :class="{ complete: task.completed, completing, 'is-linked': linked }"
+    :class="{ complete: task.completed, 'is-linked': linked }"
     @mouseenter="state.focusTask(task)"
     @mouseleave="state.focusTask(null)"
     @focusin="state.focusTask(task)"
@@ -97,36 +81,53 @@ async function update(changes) {
           <Check :size="15" />
         </button>
         <div class="task-text">
-          <div class="task-heading">
-            <input
-              v-if="editing === 'title'"
-              ref="editor"
-              v-model="draft.title"
-              aria-label="Название задачи"
-              maxlength="120"
-              @keydown.enter.prevent="saveTitle"
-              @keydown.esc.prevent="editing = ''"
-              @blur="saveTitle"
-            >
-            <button
-              v-else
-              class="task-title"
-              :disabled="busy"
-              @click="task.editable ? edit() : state.open('task', task)"
-            >
-              <span>{{ task.title }}</span>
+          <div class="task-copy" @focusout="leaveEditor" @keydown.esc.stop="editing = false">
+            <div class="task-heading">
+              <textarea
+                v-if="editing"
+                ref="editor"
+                v-model="draft.title"
+                class="task-title task-edit"
+                aria-label="Название задачи"
+                rows="1"
+                maxlength="120"
+                @keydown.enter.prevent="saveText"
+              />
+              <button
+                v-else
+                class="task-title"
+                :disabled="busy"
+                @click="task.editable ? edit('title') : state.open('task', task)"
+              >
+                <span>{{ task.title }}</span>
+              </button>
+              <button
+                v-if="task.editable"
+                class="icon edit-task"
+                :aria-label="'Изменить задачу ' + task.title"
+                :disabled="busy || editing"
+                @click="state.open('task', task)"
+              >
+                <Pencil :size="15" />
+              </button>
+            </div>
+            <textarea
+              v-if="editing"
+              ref="descriptionEditor"
+              v-model="draft.description"
+              class="task-description task-edit"
+              aria-label="Описание задачи"
+              placeholder="Добавить описание"
+              rows="1"
+              maxlength="4000"
+              @keydown.ctrl.enter.prevent="saveText"
+              @keydown.meta.enter.prevent="saveText"
+            />
+            <button v-else-if="task.description && task.editable" class="task-description" @click="edit('description')">
+              {{ task.description }}
             </button>
-            <button
-              v-if="task.editable"
-              class="icon edit-task"
-              :aria-label="'Изменить задачу ' + task.title"
-              :disabled="busy"
-              @click="state.open('task', task)"
-            >
-              <Pencil :size="15" />
-            </button>
+            <p v-else-if="task.description" class="task-description">{{ task.description }}</p>
           </div>
-          <p v-if="task.description" class="task-description">{{ task.description }}</p>
           <DeadlinePicker
             :date="task.due_date || ''"
             :time="shortTime(task.due_time)"

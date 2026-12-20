@@ -3,14 +3,39 @@ import { computed, ref } from 'vue'
 import { Plus, Search, CalendarPlus } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { useWorkspace } from '../workspace.js'
+import { matchesClient } from './clientSearch.js'
 import PersonAvatar from '../shared/PersonAvatar.vue'
 
 const state = useWorkspace()
 const route = useRoute()
 const search = ref('')
-const clients = computed(() => state.clients.filter(person =>
-  [person.name, person.phone].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()),
-))
+const order = ref({ field: 'name', direction: 1 })
+const states = {
+  booked: { text: 'Записан', rank: 0 },
+  past: { text: 'Нет предстоящих записей', rank: 1 },
+  unbooked: { text: 'Без записей', rank: 2 },
+}
+const collator = new Intl.Collator('ru', { sensitivity: 'base' })
+const clients = computed(() => {
+  const { field, direction } = order.value
+  const query = search.value.trim()
+  const matching = state.clients.filter(person => matchesClient(person, query, states[person.booking_status].text))
+  return matching.sort((a, b) => {
+    const names = collator.compare(a.name, b.name)
+    if (field === 'name') return direction * names
+    return direction * (states[a.booking_status].rank - states[b.booking_status].rank) || names
+  })
+})
+
+function sortBy(field) {
+  const direction = order.value.field === field ? -order.value.direction : 1
+  order.value = { field, direction }
+}
+
+function sortState(field) {
+  if (order.value.field !== field) return 'none'
+  return order.value.direction === 1 ? 'ascending' : 'descending'
+}
 </script>
 
 <template>
@@ -24,23 +49,34 @@ const clients = computed(() => state.clients.filter(person =>
         v-model="search"
         type="search"
         aria-label="Фильтр клиентов"
-        placeholder="Имя или телефон"
+        placeholder="Поиск по всем полям"
       >
     </label>
-    <div
-      v-for="person in clients"
-      :key="person.id"
-      class="directory-row"
-      :class="{ highlighted: person.id === route.query.id }"
-    >
-      <button class="row-title person" @click="state.open('clientInfo', person)">
-        <PersonAvatar :name="person.name" />
-        <span>{{ person.name }}<small v-if="person.phone">{{ person.phone }}</small></span>
-      </button>
-      <button v-if="state.can('calendar.write')" class="secondary" @click="state.open('booking', { client_ids: [person.id] })">
-        <CalendarPlus /> Записать
-      </button>
-    </div>
+    <table class="clients-table">
+      <thead>
+        <tr>
+          <th scope="col" :aria-sort="sortState('name')"><button @click="sortBy('name')">Имя <span aria-hidden="true">{{ sortState('name') === 'descending' ? '↓' : '↑' }}</span></button></th>
+          <th scope="col" :aria-sort="sortState('booking_status')"><button @click="sortBy('booking_status')">Статус записи <span aria-hidden="true">{{ sortState('booking_status') === 'descending' ? '↓' : '↑' }}</span></button></th>
+          <th v-if="state.can('calendar.write')" scope="col"><span class="sr-only">Действия</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="person in clients" :key="person.id" :class="{ highlighted: person.id === route.query.id }">
+          <td>
+            <button class="row-title person" @click="state.open('clientInfo', person)">
+              <PersonAvatar :name="person.name" />
+              <span>{{ person.name }}<small v-if="person.phone">{{ person.phone }}</small></span>
+            </button>
+          </td>
+          <td><span class="client-status" :data-status="person.booking_status">{{ states[person.booking_status].text }}</span></td>
+          <td v-if="state.can('calendar.write')">
+            <button class="secondary" aria-label="Записать" @click="state.open('booking', { client_ids: [person.id] })">
+              <CalendarPlus /> <span>Записать</span>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
     <p v-if="!clients.length" class="empty">Клиентов не найдено</p>
   </section>
   <p v-else class="empty">У вас нет доступа к клиентам</p>

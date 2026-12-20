@@ -5,6 +5,8 @@ import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { shortTime } from '../shared/time.js'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
+import InstrumentMark from './InstrumentMark.vue'
+import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
@@ -116,20 +118,50 @@ function remove() {
       <p v-if="!teachers.length" class="muted">Нет сотрудников, ведущих приём</p>
     </div>
     <div class="fields" :class="{ 'date-fields': !original.fromGrid }">
-      <label v-if="!original.fromGrid">Дата<input v-model="form.day" type="date" required></label>
-      <label>Начало<input v-model="form.start" type="time" required></label>
-      <label>Конец<input v-model="form.end" type="time" required></label>
+      <div v-if="!original.fromGrid" class="field booking-picker">
+        Дата
+        <DeadlinePicker
+          mode="date"
+          field="Дата"
+          :date="form.day"
+          @save="form.day = $event"
+        />
+      </div>
+      <div class="field booking-picker">
+        Начало
+        <DeadlinePicker
+          mode="time"
+          field="Начало"
+          :time="form.start"
+          @save="(_, time) => form.start = time"
+        />
+      </div>
+      <div class="field booking-picker">
+        Конец
+        <DeadlinePicker
+          mode="time"
+          field="Конец"
+          :time="form.end"
+          @save="(_, time) => form.end = time"
+        />
+      </div>
     </div>
 
-    <div v-if="isLesson && instruments.length > 1" class="field">
-      Тип занятия
-      <ChoiceMenu
-        v-model="form.instrument"
-        label="Тип занятия"
-        :options="instruments"
-        placeholder="Выберите инструмент"
-      />
-    </div>
+    <fieldset v-if="isLesson && instruments.length" class="instrument-field">
+      <legend>Предмет</legend>
+      <div class="instrument-options">
+        <label v-for="item in instruments" :key="item.value" class="instrument-option">
+          <input
+            v-model="form.instrument"
+            type="radio"
+            name="instrument"
+            :value="item.value"
+          >
+          <InstrumentMark :name="item.label" icon-only aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </label>
+      </div>
+    </fieldset>
     <label v-if="!isLesson">Название
       <input v-model="form.subject" maxlength="120" :placeholder="defaultTitle">
     </label>

@@ -8,11 +8,14 @@ const { busy, error, submit } = useSubmission()
 const client = state.modal.data
 const name = ref(client.name || '')
 const phone = ref(client.phone || '')
+const keywords = ref(client.keywords || '')
+const comment = ref(client.comment || '')
 const booking = state.modal.data.booking
 
 function save() {
   submit(async () => {
-    const body = { name: name.value, phone: phone.value || null }
+    const body = { name: name.value, phone: phone.value || null, keywords: keywords.value || null }
+    if (state.can('team.manage')) body.comment = comment.value || null
     if (client.id) body.version = client.version
     const saved = await state.request(client.id ? '/clients/' + client.id : '/clients', {
       method: client.id ? 'PUT' : 'POST',
@@ -42,6 +45,10 @@ function save() {
       maxlength="32"
       placeholder="Необязательно"
     ></label>
+    <label>Ключевые слова <input v-model.trim="keywords" maxlength="500"></label>
+    <label v-if="state.can('team.manage')">Комментарий для администраторов
+      <textarea v-model.trim="comment" rows="3" maxlength="4000" />
+    </label>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <div class="actions">
       <button

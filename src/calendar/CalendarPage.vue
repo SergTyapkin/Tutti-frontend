@@ -88,11 +88,7 @@ function markerStyle(marker) {
 }
 
 function showTask(task) {
-  if (window.matchMedia('(max-width: 1100px)').matches) {
-    state.open('task', task)
-    return
-  }
-  state.selectedTask = task.id
+  state.open('task', task)
 }
 
 function move(offset) {

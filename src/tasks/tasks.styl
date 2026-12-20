@@ -15,25 +15,25 @@
     span
       font-size 13px
       font-weight 700
-      color #646b77
+      color var(--muted)
       padding 2px 8px
-      background #eeece8
+      background light-dark(#eeece8, #3c3537)
       border-radius 20px
 
   .add-task
-    background #eeece8
-    color #343944
+    background light-dark(#eeece8, #3c3537)
+    color var(--text)
     width 30px
     height 30px
     border-radius 9px
 
     &:hover
-      background #e0e3e8
+      background light-dark(#e0e3e8, #504347)
 
 .task-filters
   gap 15px
   padding-top 20px
-  border-bottom 1px solid #e3e5e9
+  border-bottom 1px solid var(--line)
   margin-bottom 5px
   font-size 13px
   font-weight 650
@@ -44,7 +44,7 @@
     position relative
 
   .chosen
-    color #24262d
+    color var(--text)
     font-weight 750
 
     &::after
@@ -71,14 +71,9 @@
   transition background-color .14s, grid-template-rows .16s ease, opacity .14s
 
   &.is-linked
-    background #fff0e4
+    background light-dark(#fff0e4, #432d22)
 
-  &.completing
-    grid-template-rows 0fr
-    opacity 0
-    transition-delay 0s, .29s, .29s
-
-  &.complete, &.completing
+  &.complete
     .check
       color var(--success)
       border-color var(--success)
@@ -89,9 +84,6 @@
     .task-title span
       background-size 100% 1.5px
       color var(--muted)
-
-  &.completing .check svg
-    animation tick .22s ease-out
 
   &:hover, &:focus-within
     .edit-task
@@ -106,7 +98,7 @@
   align-items flex-start
   gap 11px
   padding 16px 2px
-  border-bottom 1px solid #eae8e5
+  border-bottom 1px solid var(--line)
 
 .check
   flex none
@@ -131,16 +123,6 @@
     svg
       stroke-dashoffset 0
 
-@keyframes tick
-  0%
-    transform scale(.55)
-    stroke-dashoffset 25
-  65%
-    transform scale(1.15)
-    stroke-dashoffset 0
-  100%
-    transform scale(1)
-
 .task-text
   flex 1
   min-width 0
@@ -151,22 +133,14 @@
   align-items flex-start
   gap 4px
 
-  input:not([type='checkbox'])
-    font-size inherit
-    border 0
-    padding 0
-    background transparent
-    box-shadow none
-    line-height 21px
-    font-weight 650
-    outline none
-
 .task-title
   flex 1
+  min-width 0
   font-weight 650
   letter-spacing -.005em
   line-height 21px
   overflow-wrap anywhere
+  white-space pre-wrap
 
   span
     background linear-gradient(currentColor, currentColor) no-repeat left center
@@ -190,7 +164,7 @@
     height 14px
 
   &:hover
-    background #ffdfc5
+    background light-dark(#ffdfc5, #634028)
 
 @media (hover: none)
   .edit-task
@@ -206,7 +180,7 @@
   overflow-wrap anywhere
 
   &.overdue
-    color #aa3636
+    color light-dark(#aa3636, #ffaba4)
 
   &:hover:not(:disabled)
     color var(--accent-ink)
@@ -253,7 +227,7 @@
   z-index 1
   border 1px solid var(--line)
   border-radius 9px
-  background white
+  background var(--panel)
   box-shadow 0 6px 18px #21150f1f
 
   button
@@ -262,4 +236,33 @@
     padding 7px 12px
 
     &:hover, &[aria-pressed='true']
-      background #fff1e6
+      background var(--warm-hover)
+
+textarea.task-edit
+  display block
+  field-sizing content
+  resize none
+  min-width 0
+  padding 0
+  border 0
+  border-radius 0
+  outline none
+  background transparent
+  box-shadow none
+  overflow-wrap anywhere
+
+  &:focus
+    outline none
+
+  &.task-title
+    font-size inherit
+    font-weight 650
+
+  &.task-description
+    font-size 11.5px
+
+.task-description
+  display block
+
+button.task-description:hover
+  cursor default

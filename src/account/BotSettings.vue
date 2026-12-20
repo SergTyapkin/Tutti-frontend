@@ -6,24 +6,10 @@ import { useSubmission } from '../shared/useSubmission.js'
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
 const bots = ref([])
-const copied = ref('')
-const instructions = {
-  telegram: 'https://core.telegram.org/bots/api#setwebhook',
-  max: 'https://dev.max.ru/docs-api/methods/POST/subscriptions',
-}
 
 onMounted(() => submit(async () => {
   bots.value = (await state.request('/bot-settings')).map(bot => ({ ...bot, token: '' }))
 }))
-
-async function copySecret(bot) {
-  try {
-    await navigator.clipboard.writeText(bot.secret)
-    copied.value = bot.provider
-  } catch {
-    copied.value = ''
-  }
-}
 
 function save(bot) {
   submit(async () => {
@@ -38,7 +24,7 @@ function save(bot) {
   <section class="page">
     <header class="page-header"><h1>Боты Telegram и MAX</h1></header>
     <div class="preferences">
-      <p class="muted">Добавьте имя и токен бота. Зарегистрируйте показанный адрес и секрет вебхука у провайдера. Для приёма событий нужен публичный адрес с HTTPS.</p>
+      <p class="muted">Сохраните имя и токен. Tutti получает события автоматически через длинный опрос. Если бот раньше использовал вебхук, снимите подписку у провайдера перед подключением.</p>
       <p v-if="error" role="alert" class="alert">{{ error }}</p>
       <form
         v-for="bot in bots"
@@ -55,22 +41,6 @@ function save(bot) {
           autocomplete="new-password"
         ></label>
         <button class="secondary" :disabled="busy || !bot.token">Сохранить параметры</button>
-        <template v-if="bot.secret">
-          <label>Адрес вебхука<input :value="bot.webhook" readonly @focus="$event.target.select()"></label>
-          <label>Секрет вебхука<input
-            :value="bot.secret"
-            type="password"
-            readonly
-            @focus="$event.target.select()"
-          ></label>
-          <button type="button" class="link" @click="copySecret(bot)">Скопировать секрет</button>
-        </template>
-        <a
-          class="link"
-          :href="instructions[bot.provider]"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Инструкция по регистрации вебхука</a>
       </form>
     </div>
   </section>

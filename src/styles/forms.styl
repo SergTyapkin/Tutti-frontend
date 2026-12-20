@@ -1,8 +1,8 @@
 input:not([type='checkbox']), textarea, select
   width 100%
   padding 10px 12px
-  background #fff
-  border 1px solid #dfe2e7
+  background var(--panel)
+  border 1px solid var(--field-edge)
   border-radius 9px
   font-weight 500
   font-size 14px
@@ -13,7 +13,7 @@ input:not([type='checkbox']), textarea, select
     border-color #f78640
 
   &:disabled
-    background #f5f6f8
+    background var(--neutral-tint)
 
 input[type='checkbox']
   appearance none
@@ -52,6 +52,7 @@ textarea
   resize vertical
 
 .dialog
+  background var(--panel)
   border 0
   border-radius 20px
   padding 24px 26px 26px
@@ -114,7 +115,7 @@ textarea
 
   .delete
     margin-right auto
-    color #bd4341
+    color light-dark(#bd4341, #ffa39b)
 
 .weekdays
   display flex
@@ -133,7 +134,7 @@ textarea
   grid-template-columns 1.4fr 1fr 1fr
 
 .tabs
-  background #f3f4f6
+  background var(--neutral-tint)
   padding 4px
   border-radius 10px
 
@@ -146,7 +147,7 @@ textarea
     border-radius 8px
 
   .chosen
-    background white
+    background var(--panel)
 
 .participants
   min-width 0

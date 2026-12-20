@@ -14,6 +14,7 @@ export function provideWorkspace() {
   const sessions = new BroadcastChannel('tutti-session')
   let loading = null
   let modalKey = 0
+  let sessionGeneration = 0
 
   sessions.onmessage = () => {
     reset()
@@ -25,7 +26,13 @@ export function provideWorkspace() {
     session: null,
     employees: [],
     clients: [],
-    tasks: [],
+    savedTasks: [],
+    pendingTasks: new Map(),
+    taskError: '',
+    get tasks() {
+      return state.savedTasks.map(task => state.pendingTasks.get(task.id) || task)
+    },
+    updateTask,
     calendar: null,
     day: '',
     today: '',
@@ -71,7 +78,10 @@ export function provideWorkspace() {
     state.taskFilter = 'mine'
     state.employees = []
     state.clients = []
-    state.tasks = []
+    sessionGeneration += 1
+    state.savedTasks = []
+    state.pendingTasks.clear()
+    state.taskError = ''
     state.modal = null
     state.error = ''
     state.pending = false
@@ -118,12 +128,51 @@ export function provideWorkspace() {
         request('/calendar?day=' + day, { signal }),
       ])
       if (!signal.aborted) {
-        Object.assign(state, { employees, clients, tasks, calendar })
+        const current = new Map(state.savedTasks.map(task => [task.id, task]))
+        state.savedTasks = tasks.map(task => {
+          const latest = current.get(task.id)
+          return latest?.version > task.version ? latest : task
+        })
+        Object.assign(state, { employees, clients, calendar })
       }
     } catch (error) {
       if (!signal.aborted) state.error = errorText(error)
     } finally {
       if (!signal.aborted) state.pending = false
+    }
+  }
+
+  async function updateTask(task, changes) {
+    if (!task.editable || state.pendingTasks.has(task.id)) return
+    const toggling = Object.hasOwn(changes, 'completed')
+    if (!navigator.onLine) {
+      state.taskError = toggling
+        ? 'Нет подключения к интернету. Статус задачи не изменён.'
+        : 'Нет подключения к интернету. Изменения задачи не сохранены.'
+      return
+    }
+
+    state.taskError = ''
+    const generation = sessionGeneration
+    const draft = { ...task, ...changes }
+    state.pendingTasks.set(task.id, toggling ? draft : task)
+    if (toggling) state.clearTaskFocus()
+
+    const { title, description, assignee_id, due_date, due_time, version, completed } = draft
+    try {
+      const saved = await request('/tasks/' + task.id, {
+        method: 'PUT',
+        signal: AbortSignal.timeout(12_000),
+        body: { title, description, assignee_id, due_date, due_time, version, completed },
+      })
+      if (generation !== sessionGeneration) return
+      const index = state.savedTasks.findIndex(item => item.id === task.id)
+      if (index >= 0 && state.savedTasks[index].version <= saved.version) state.savedTasks[index] = saved
+    } catch (reason) {
+      if (generation !== sessionGeneration) return
+      state.taskError = 'Не удалось сохранить задачу. ' + errorText(reason)
+    } finally {
+      if (generation === sessionGeneration) state.pendingTasks.delete(task.id)
     }
   }
 

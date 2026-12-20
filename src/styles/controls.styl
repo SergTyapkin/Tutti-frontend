@@ -17,8 +17,8 @@
   gap 8px
 
 .choice-trigger
-  background white
-  border 1px solid #dfe2e7
+  background var(--panel)
+  border 1px solid var(--field-edge)
   border-radius 9px
   padding 10px 12px
   font-weight 550
@@ -66,8 +66,8 @@
   position fixed
   inset auto
   margin 0
-  border 1px solid #e8e8e9
-  background white
+  border 1px solid var(--line)
+  background var(--panel)
   color var(--ink)
   box-shadow 0 12px 40px rgba(27,30,35,.12), 0 2px 6px rgba(27,30,35,.05)
   border-radius 15px
@@ -97,11 +97,11 @@
 
     &:hover:not(:disabled), &:focus-visible
       outline none
-      background #f3f4f6
+      background var(--neutral-tint)
 
     &[aria-selected='true']
-      background #fff1e6
-      color #8f3d09
+      background var(--warm-hover)
+      color var(--accent-ink)
       font-weight 700
 
     &:disabled
@@ -159,7 +159,7 @@
     padding clamp(18px, 5vw, 36px)
     width 440px
     max-width 100%
-    background white
+    background var(--panel)
     border 1px solid var(--line)
     border-radius 20px
 
@@ -205,7 +205,7 @@
   margin-top 18px
   max-width 540px
   color white
-  background var(--ink)
+  background #1b1c21
   border-radius 10px
 
 .matrix

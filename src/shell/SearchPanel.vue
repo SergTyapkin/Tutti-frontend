@@ -38,7 +38,7 @@ const results = computed(() => {
       name: person.name, detail: person.position, action: () => state.open('employee', person),
     })),
     ...state.clients.map(person => ({
-      name: person.name, detail: 'Клиент', keywords: person.phone, action: () => state.open('clientInfo', person),
+      name: person.name, detail: 'Клиент', keywords: [person.phone, person.keywords, person.comment].filter(Boolean).join(' '), action: () => state.open('clientInfo', person),
     })),
     ...state.tasks.map(task => ({
       name: task.title, detail: 'Задача', keywords: task.description, action: () => state.open('task', task),
@@ -89,6 +89,10 @@ async function showBooking(result) {
       <dl class="card-fields">
         <dt>Имя и фамилия</dt><dd>{{ client.name }}</dd>
         <dt>Телефон</dt><dd>{{ client.phone || 'Не указан' }}</dd>
+        <template v-if="client.keywords"><dt>Ключевые слова</dt><dd>{{ client.keywords }}</dd></template>
+        <template v-if="state.can('team.manage') && client.comment">
+          <dt>Комментарий для администраторов</dt><dd class="client-comment">{{ client.comment }}</dd>
+        </template>
       </dl>
       <button v-if="state.can('clients.write')" class="secondary" @click="state.open('editClient', client)">
         <Pencil /> Изменить клиента

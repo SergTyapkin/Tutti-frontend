@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { ListChecks } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { api, errorText } from './shared/api.js'
@@ -16,6 +16,10 @@ import './styles/controls.styl'
 const route = useRoute()
 const state = provideWorkspace()
 const tasksOpen = ref(false)
+
+watch(() => state.session?.theme, theme => {
+  document.documentElement.dataset.theme = theme || 'system'
+}, { immediate: true, flush: 'sync' })
 
 async function restore() {
   state.pending = true
@@ -66,6 +70,7 @@ onUnmounted(() => {
     <AppHeader />
 
     <main class="content" :aria-busy="state.pending">
+      <div v-if="state.taskError && !tasksOpen" class="alert task-error-mobile" role="alert">{{ state.taskError }}</div>
       <div v-if="state.error" class="alert" role="alert">
         {{ state.error }}
         <button class="link" @click="state.load()">Обновить</button>

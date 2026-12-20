@@ -9,6 +9,8 @@ const props = defineProps({
   time: { type: String, default: '' },
   label: { type: String, default: 'Указать срок' },
   disabled: Boolean,
+  mode: { type: String, default: 'deadline' },
+  field: { type: String, default: '' },
 })
 const emit = defineEmits(['save'])
 const state = useWorkspace()
@@ -30,13 +32,21 @@ const days = computed(() => {
   return Array.from({ length: 42 }, (_, index) => changeDay(month.value, index - shift))
 })
 const normalized = computed(() => {
-  const match = /^(\d{1,2})(?::(\d{2}))?$/.exec(draftTime.value.trim())
+  const text = draftTime.value.trim()
+  const typed = /^\d{3,4}$/.test(text) ? text.slice(0, -2) + ':' + text.slice(-2) : text
+  const match = /^(\d{1,2})(?::(\d{2}))?$/.exec(typed)
   if (!match || Number(match[1]) > 23 || Number(match[2] || 0) > 59) return ''
   return match[1].padStart(2, '0') + ':' + (match[2] || '00')
 })
-const label = computed(() => props.date
-  ? [formatDay(props.date, { day: 'numeric', month: 'short' }), props.time].filter(Boolean).join(' · ')
-  : props.label,
+const label = computed(() => {
+  if (props.mode === 'time') return props.time || props.label
+  if (!props.date) return props.label
+  const day = formatDay(props.date, { day: 'numeric', month: 'short' })
+  return [day, props.time].filter(Boolean).join(' · ')
+})
+const cannotSave = computed(() =>
+  (props.mode === 'date' && !draftDate.value)
+  || ((props.mode === 'time' || Boolean(draftTime.value)) && !normalized.value),
 )
 
 function initialize(event) {
@@ -78,7 +88,7 @@ function chooseTime(value) {
 }
 
 function save() {
-  if (draftTime.value.trim() && !normalized.value) return
+  if (cannotSave.value) return
   emit('save', draftDate.value || (normalized.value ? state.today : ''), normalized.value)
   panel.value.hidePopover()
 }
@@ -92,6 +102,7 @@ function save() {
       type="button"
       :popovertarget="id"
       :disabled="disabled"
+      :aria-label="field || undefined"
     >
       <Clock3 :size="14" /> {{ label }}
     </button>
@@ -99,10 +110,11 @@ function save() {
       :id="id"
       ref="panel"
       class="date-panel deadline-panel"
+      :class="{ 'clock-only': mode === 'time' }"
       popover="auto"
       @beforetoggle="initialize"
     >
-      <header>
+      <header v-if="mode !== 'time'">
         <strong class="month-title">{{ month && formatDay(month, { month: 'long', year: 'numeric' }) }}</strong>
         <button
           type="button"
@@ -121,7 +133,7 @@ function save() {
           <ChevronRight />
         </button>
       </header>
-      <div :key="month" class="picker-grid">
+      <div v-if="mode !== 'time'" :key="month" class="picker-grid">
         <span v-for="name in weekdays" :key="name">{{ name }}</span>
         <button
           v-for="day in days"
@@ -135,14 +147,14 @@ function save() {
           {{ Number(day.slice(-2)) }}
         </button>
       </div>
-      <div class="deadline-clock">
+      <div v-if="mode !== 'date'" class="deadline-clock">
         <Clock3 :size="17" />
         <input
           v-model="draftTime"
           type="text"
           inputmode="numeric"
           placeholder="Указать время"
-          aria-label="Время задачи"
+          :aria-label="field ? 'Ввести время' : 'Время задачи'"
           @focus="openTimes"
           @click="openTimes"
           @keydown.enter.prevent="showTimes = false"
@@ -170,7 +182,7 @@ function save() {
       <p v-if="draftTime && !normalized" class="muted">Укажите время в формате ЧЧ:ММ</p>
       <div class="actions">
         <button
-          v-if="draftDate"
+          v-if="mode === 'deadline' && draftDate"
           type="button"
           class="link"
           @click="draftDate = ''; draftTime = ''; showTimes = false"
@@ -181,7 +193,7 @@ function save() {
         <button
           type="button"
           class="primary"
-          :disabled="!!draftTime && !normalized"
+          :disabled="cannotSave"
           @click="save"
         >
           Готово

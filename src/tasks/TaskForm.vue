@@ -2,6 +2,7 @@
 import { computed, reactive } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
+import { ApiError } from '../shared/api.js'
 import { shortTime } from '../shared/time.js'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 
@@ -12,7 +13,7 @@ const { busy, error, submit } = useSubmission()
 const original = state.modal.data
 const assignees = computed(() => state.employees
   .filter(person => person.active)
-  .map(person => ({ value: person.id, label: person.name })),
+  .map(person => ({ value: person.id, label: [person.name, person.position].filter(Boolean).join(' · ') })),
 )
 const editable = original.editable !== false
 const form = reactive({
@@ -38,6 +39,15 @@ function save() {
     }
     if (original.id) body.version = original.version
     const path = original.id ? '/tasks/' + original.id : '/tasks'
+    if (original.id && state.pendingTasks.has(original.id)) {
+      throw new ApiError(409, 'Дождитесь сохранения задачи.')
+    }
+    if (original.id && form.completed !== original.completed) {
+      if (!navigator.onLine) throw new ApiError(0, 'Нет подключения к интернету. Статус задачи не изменён.')
+      state.close()
+      void state.updateTask(original, body)
+      return
+    }
     await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
     state.close()
     await state.load()

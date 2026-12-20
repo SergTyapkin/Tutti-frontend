@@ -17,7 +17,7 @@ const filter = computed({
 const showDone = ref(false)
 const people = computed(() => state.employees
   .filter(person => person.active)
-  .map(person => ({ value: person.id, label: person.name })),
+  .map(person => ({ value: person.id, label: [person.name, person.position].filter(Boolean).join(' · ') })),
 )
 const filtered = computed(() => state.tasks.filter(item => {
   if (filter.value === 'all' || item.id === state.focusedTask) return true
@@ -48,6 +48,7 @@ const active = computed(() => filtered.value.filter(task => !task.completed))
       />
     </div>
 
+    <p v-if="state.taskError" class="alert" role="alert">{{ state.taskError }}</p>
     <p v-if="!active.length" class="empty">Нет открытых задач</p>
     <TransitionGroup name="rows">
       <TaskRow
