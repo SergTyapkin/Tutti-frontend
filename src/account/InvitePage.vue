@@ -45,7 +45,7 @@ async function activate() {
 <template>
   <main class="join-page">
     <form class="form" @submit.prevent="activate">
-      <div class="brand"><img src="/tutti.png" alt="">Tutti</div>
+      <div class="brand"><img src="/tutti.svg" alt="">Tutti</div>
       <h1>Активация аккаунта</h1>
       <template v-if="account">
         <p>{{ account.name }}, подтвердите телефон и создайте пароль для входа.</p>

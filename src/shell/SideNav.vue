@@ -7,7 +7,7 @@ const state = useWorkspace()
 
 <template>
   <nav class="sidebar" aria-label="Разделы">
-    <RouterLink class="brand" to="/"><img src="/tutti.png" alt=""><span>Tutti</span></RouterLink>
+    <RouterLink class="brand" to="/"><img src="/tutti.svg" alt=""><span>Tutti</span></RouterLink>
     <RouterLink to="/" class="nav-link" title="Календарь"><CalendarDays /><span>Календарь</span></RouterLink>
     <RouterLink
       v-if="state.can('clients.read')"

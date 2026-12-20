@@ -31,7 +31,7 @@ async function submit() {
 <template>
   <main class="login-page">
     <section class="login-art" aria-hidden="true">
-      <div class="brand"><img src="/tutti.png" alt="">Tutti</div>
+      <div class="brand"><img src="/tutti.svg" alt="">Tutti</div>
       <div class="wave">
         <i
           v-for="(height, index) in [13, 30, 48, 30, 61, 93, 73, 100, 54, 25, 45, 70, 38, 22, 12]"
@@ -43,7 +43,7 @@ async function submit() {
     </section>
 
     <form class="login-form form" @submit.prevent="submit">
-      <div class="brand compact-brand"><img src="/tutti.png" alt="">Tutti</div>
+      <div class="brand compact-brand"><img src="/tutti.svg" alt="">Tutti</div>
       <h1>Вход в Tutti</h1>
       <p class="muted">Используйте аккаунт сотрудника</p>
       <label>Телефон
