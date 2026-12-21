@@ -3,6 +3,8 @@ import { onMounted, useTemplateRef } from 'vue'
 import { X } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import BookingForm from '../calendar/BookingForm.vue'
+import LeaveDialog from '../calendar/LeaveDialog.vue'
+import SeriesDialog from '../calendar/SeriesDialog.vue'
 import TaskForm from '../tasks/TaskForm.vue'
 import CapacityForm from '../directory/CapacityForm.vue'
 import ClientForm from '../directory/ClientForm.vue'
@@ -17,6 +19,8 @@ const dialog = useTemplateRef('dialog')
 const { type, data } = state.modal
 const dialogs = {
   booking: [data.id ? 'Изменить запись' : 'Новая запись', BookingForm],
+  leave: ['Отпуска · ' + data.employee?.name, LeaveDialog],
+  series: ['Занятия серии', SeriesDialog],
   task: [data.id ? 'Задача' : 'Новая задача', TaskForm],
   capacity: ['Лимиты занятий', CapacityForm],
   client: ['Новый клиент', ClientForm],

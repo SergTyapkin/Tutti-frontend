@@ -59,6 +59,83 @@ test('drag, individual booking, edit, cancel and search', async ({ page }) => {
   await expect(appointment).toHaveCount(0)
 })
 
+test('create a series and resolve an affected booking before saving leave', async ({ page }) => {
+  const modal = page.getByRole('dialog')
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date())
+  const target = new Date(today.slice(0, 7) + '-01T12:00Z')
+  target.setUTCMonth(target.getUTCMonth() + 1, 18)
+  const dates = Array.from({ length: 5 }, (_, week) => {
+    const day = new Date(target)
+    day.setUTCDate(day.getUTCDate() + week * 7)
+    return day.toISOString().slice(0, 10)
+  })
+  const subject = 'Проверка серии ' + Date.now()
+  const headers = { 'X-Tutti': '1' }
+  let employee
+
+  async function pickDate(trigger, day) {
+    await modal.getByRole('button', { name: trigger }).click()
+    const popup = modal.locator('.deadline-panel:popover-open')
+    const date = popup.getByRole('button', { name: day, exact: true })
+    if (!await date.count()) {
+      await popup.getByRole('button', { name: 'Следующий месяц' }).click()
+    }
+    await date.click()
+    await popup.getByRole('button', { name: 'Готово', exact: true }).click()
+  }
+
+  try {
+    await page.getByRole('button', { name: 'Выбрать дату' }).click()
+    const picker = page.locator('.date-picker .date-panel:popover-open')
+    await picker.getByRole('button', { name: 'Вперёд' }).click()
+    await picker.getByRole('button', { name: dates[0], exact: true }).click()
+    await page.getByRole('button', { name: 'Анна Белова, 18:00' }).click()
+    await modal.locator('.instrument-option').getByText('Сольфеджио', { exact: true }).click()
+    await modal.getByLabel('Алиса Нечаева').check()
+    await modal.getByLabel('Повторять занятие').check()
+    await modal.getByText('Дополнительно').click()
+    await modal.getByLabel('Название занятия').fill(subject)
+    await modal.getByRole('button', { name: 'Создать серию' }).click()
+
+    await page.getByTitle('Алиса Нечаева · ' + subject).click()
+    await modal.getByRole('button', { name: 'Посмотреть всю серию' }).click()
+    await expect(modal.locator('.calendar-occurrences li')).toHaveCount(5)
+    await page.getByRole('dialog', { name: 'Занятия серии' }).getByLabel('Закрыть', { exact: true }).click()
+
+    await page.getByRole('link', { name: 'Команда' }).click()
+    await page.locator('.team-branch').getByRole('button', { name: /Анна Белова/ }).click()
+    await modal.getByRole('button', { name: 'Отпуска' }).click()
+    await pickDate('Первый день', dates[1])
+    await pickDate('Последний день', dates[1])
+    await modal.getByRole('button', { name: 'Проверить записи' }).click()
+    await expect(modal.getByRole('button', { name: 'Сохранить отпуск' })).toHaveCount(0)
+    await modal.getByRole('button', { name: new RegExp(subject) }).click()
+    await modal.getByRole('button', { name: 'Отменить запись' }).click()
+    await modal.getByRole('button', { name: 'Да, отменить' }).click()
+    await expect(modal.getByText('Затронутых записей нет.')).toBeVisible()
+    const saved = page.waitForResponse(response => response.request().method() === 'POST'
+      && response.url().endsWith('/leave'))
+    await modal.getByRole('button', { name: 'Сохранить отпуск' }).click()
+    const response = await saved
+    expect(response.status()).toBe(201)
+    employee = response.url()
+    const leave = await response.json()
+    employee += '/' + leave.id
+    await expect(page.getByText('В отпуске', { exact: true })).toBeVisible()
+    const first = await page.request.get('/api/calendar?day=' + dates[0])
+    expect((await first.json()).appointments.some(item => item.subject === subject)).toBe(true)
+  } finally {
+    if (employee) await page.request.delete(employee, { headers })
+    for (const day of dates) {
+      const response = await page.request.get('/api/calendar?day=' + day)
+      const appointments = (await response.json()).appointments || []
+      for (const item of appointments.filter(entry => entry.subject === subject)) {
+        await page.request.delete('/api/appointments/' + item.id + '?version=' + item.version, { headers })
+      }
+    }
+  }
+})
+
 test('navigate the team, add and complete a task from mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const nav = page.getByRole('navigation')

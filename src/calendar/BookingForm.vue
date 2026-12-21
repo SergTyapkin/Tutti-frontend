@@ -3,10 +3,11 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ChevronDown, Trash2, Plus, UserRound, X } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
-import { shortTime } from '../shared/time.js'
+import { changeDay, formatDay, shortTime } from '../shared/time.js'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import InstrumentMark from './InstrumentMark.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import RecurrenceFields from './RecurrenceFields.vue'
 
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
@@ -44,6 +45,18 @@ const invalidLesson = computed(() => isLesson.value && (
   !form.client_ids.length || form.client_ids.length > effective.value || (instruments.value.length > 1 && !form.instrument)
 ))
 const search = ref('')
+const repeating = ref(Boolean(original.repeating))
+function firstWeekday(day) {
+  return (new Date(day + 'T12:00Z').getUTCDay() + 6) % 7
+}
+
+const recurrence = ref(original.recurrence || {
+  unit: 'weeks',
+  interval: 1,
+  weekdays: [firstWeekday(form.day)],
+  last_day: changeDay(form.day, 28),
+})
+const creatingSeries = computed(() => !original.id && isLesson.value && repeating.value)
 const advanced = ref(false)
 const confirmCancel = ref(false)
 const filtered = computed(() => state.clients.filter(person =>
@@ -60,6 +73,14 @@ watch(defaultTitle, (_, previous) => {
   if (form.subject === previous) form.subject = ''
 })
 
+watch(() => form.day, (day, previous) => {
+  const { weekdays, last_day: lastDay } = recurrence.value
+  if (weekdays.length === 1 && weekdays[0] === firstWeekday(previous)) {
+    recurrence.value.weekdays = [firstWeekday(day)]
+  }
+  if (lastDay === changeDay(previous, 28)) recurrence.value.last_day = changeDay(day, 28)
+})
+
 function save() {
   submit(async () => {
     const body = {
@@ -73,20 +94,43 @@ function save() {
       client_ids: isLesson.value ? form.client_ids : [],
       capacity: isLesson.value && form.capacity !== '' ? Number(form.capacity) : null,
     }
-    const path = original.id ? '/appointments/' + original.id : '/appointments'
-    if (original.id) body.version = original.version
-    await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
-    await state.navigate('/')
-    await state.load(form.day)
+    if (creatingSeries.value) {
+      await state.request('/appointment-series', {
+        method: 'POST', body: { booking: body, recurrence: recurrence.value },
+      })
+    } else {
+      const path = original.id ? '/appointments/' + original.id : '/appointments'
+      if (original.id) body.version = original.version
+      await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
+    }
+    await finish()
   })
+}
+
+async function finish() {
+  if (original.returnTo) {
+    state.open(original.returnTo.type, original.returnTo.data)
+    await state.load(form.day)
+    return
+  }
+  await state.navigate('/')
+  await state.load(form.day)
 }
 
 function remove() {
   submit(async () => {
     await state.request('/appointments/' + original.id + '?version=' + original.version, { method: 'DELETE' })
-    state.close()
-    await state.load()
+    await finish()
   })
+}
+
+function close() {
+  if (original.returnTo) state.open(original.returnTo.type, original.returnTo.data)
+  else state.close()
+}
+
+function createClient() {
+  state.open('client', { booking: { ...original, ...form, repeating: repeating.value, recurrence: recurrence.value } })
 }
 </script>
 
@@ -106,11 +150,22 @@ function remove() {
         type="button"
         class="icon"
         aria-label="Закрыть окно"
-        @click="state.close()"
+        @click="close"
       >
         <X />
       </button>
     </header>
+    <div v-if="original.series_id" class="field">
+      <p class="muted">
+        Изменения касаются этого занятия.
+        <template v-if="original.original_day !== form.day">
+          Исходная дата — {{ formatDay(original.original_day) }}.
+        </template>
+      </p>
+      <button type="button" class="link" @click="state.open('series', { id: original.series_id })">
+        Посмотреть всю серию
+      </button>
+    </div>
 
     <div v-if="!original.fromGrid" class="field">
       Педагог
@@ -190,11 +245,18 @@ function remove() {
         type="button"
         class="link"
         :disabled="form.client_ids.length >= effective"
-        @click="state.open('client', { booking: { ...original, ...form } })"
+        @click="createClient"
       >
         <Plus :size="16" /> Создать клиента
       </button>
     </fieldset>
+
+    <template v-if="isLesson && !original.id">
+      <label class="inline"><input v-model="repeating" type="checkbox"> Повторять занятие</label>
+      <Transition name="fade">
+        <RecurrenceFields v-if="repeating" v-model="recurrence" />
+      </Transition>
+    </template>
 
     <section v-if="isLesson" class="advanced">
       <button type="button" :aria-expanded="advanced" @click="advanced = !advanced">
@@ -231,7 +293,7 @@ function remove() {
     <p v-if="isLesson && form.client_ids.length > effective" role="alert" class="alert">Участников больше лимита. Измените лимит или состав занятия.</p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <div v-if="confirmCancel" class="actions">
-      Отменить запись?
+      {{ original.series_id ? 'Отменить только это занятие?' : 'Отменить запись?' }}
       <button type="button" class="secondary" @click="confirmCancel = false">Нет</button>
       <button
         type="button"
@@ -253,9 +315,9 @@ function remove() {
       >
         <Trash2 />
       </button>
-      <button type="button" class="secondary" @click="state.close()">Закрыть</button>
+      <button type="button" class="secondary" @click="close">{{ original.returnTo ? 'Назад' : 'Закрыть' }}</button>
       <button class="primary" :disabled="busy || !teacher || invalidLesson">
-        {{ original.id ? 'Сохранить' : isLesson ? 'Записать' : 'Добавить' }}
+        {{ original.id ? 'Сохранить' : creatingSeries ? 'Создать серию' : isLesson ? 'Записать' : 'Добавить' }}
       </button>
     </div>
   </form>

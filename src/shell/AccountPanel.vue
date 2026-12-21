@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { UserRound, Pencil, LogOut } from '@lucide/vue'
+import { CalendarOff, UserRound, Pencil, LogOut } from '@lucide/vue'
 import { api } from '../shared/api.js'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
@@ -44,6 +44,9 @@ function switchEmployee() {
     <p v-if="!data.active" class="muted">Ожидает активации</p>
     <button v-if="data.editable" class="secondary" @click="state.open('editEmployee', data)">
       <Pencil /> Изменить сотрудника
+    </button>
+    <button v-if="data.active && data.editable" class="secondary" @click="state.open('leave', { employee: data })">
+      <CalendarOff /> Отпуска
     </button>
     <p v-if="data.manager_id" class="muted">Прямой руководитель · {{ state.employee(data.manager_id)?.name }}</p>
     <button v-if="data.active && data.bookable && state.can('calendar.write')" class="primary" @click="state.open('booking', { employee_id: data.id })">

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { CircleCheck, ChevronLeft, ChevronRight, Plus, UserRound } from '@lucide/vue'
+import { CircleCheck, ChevronLeft, ChevronRight, Plus, Repeat2, UserRound } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { changeDay, clockAt, formatDay, hourRange, minutes, shortTime } from '../shared/time.js'
 import PersonAvatar from '../shared/PersonAvatar.vue'
@@ -228,6 +228,7 @@ function selected(column, hour) {
             <span class="lesson-time">
               <InstrumentMark v-if="item.instrument" :name="item.instrument" />
               <span>{{ shortTime(item.start) }} – {{ shortTime(item.end) }}</span>
+              <Repeat2 v-if="item.series_id" :size="13" aria-label="Занятие серии" />
               <span v-if="item.client_ids.length" class="seats">
                 <UserRound :size="12" />{{ item.client_ids.length }}/{{ item.capacity ?? column.capacity }}
               </span>
