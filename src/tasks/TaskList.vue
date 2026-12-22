@@ -26,6 +26,13 @@ const filtered = computed(() => state.tasks.filter(item => {
 }))
 const completed = computed(() => filtered.value.filter(task => task.completed))
 const active = computed(() => filtered.value.filter(task => !task.completed))
+
+function prepareLeavingRow(row) {
+  if (!completed.value.some(task => task.id === row.dataset.taskId)) return
+
+  row.classList.add('complete')
+  row.inert = true
+}
 </script>
 
 <template>
@@ -50,7 +57,7 @@ const active = computed(() => filtered.value.filter(task => !task.completed))
 
     <p v-if="state.taskError" class="alert" role="alert">{{ state.taskError }}</p>
     <p v-if="!active.length" class="empty">Нет открытых задач</p>
-    <TransitionGroup name="rows">
+    <TransitionGroup name="rows" @before-leave="prepareLeavingRow">
       <TaskRow
         v-for="task in active"
         :key="task.id"

@@ -99,11 +99,11 @@ test('create a series and resolve an affected booking before saving leave', asyn
     const count = modal.getByLabel('Количество занятий')
     await expect(count).toHaveValue('4')
     await count.fill('2')
-    await modal.getByRole('button', { name: 'Повторять до', exact: true }).click()
+    await modal.getByRole('button', { name: 'Повторять до включительно', exact: true }).click()
     const popup = modal.locator('.deadline-panel:popover-open')
     await expect(popup.getByRole('button', { name: dates[1], exact: true })).toHaveAttribute('aria-pressed', 'true')
     await popup.getByRole('button', { name: 'Отмена', exact: true }).click()
-    await pickDate('Повторять до', dates[3])
+    await pickDate('Повторять до включительно', dates[3])
     await expect(count).toHaveValue('4')
     await modal.getByLabel('Название занятия').fill(subject)
     await modal.getByRole('button', { name: 'Создать серию' }).click()
@@ -418,9 +418,17 @@ test('complete instantly, roll back on error and leave tasks unchanged offline',
     await pause
     await route.fulfill({ status: 503, json: { detail: 'Временная ошибка' } })
   })
+  await page.locator('.task-list').evaluate((list, title) => {
+    list.addEventListener('transitionrun', event => {
+      if (event.propertyName === 'background-size' && event.target.textContent === title) {
+        list.dataset.titleStrike = 'started'
+      }
+    })
+  }, title)
   await complete.click()
   try {
     await expect(complete).toHaveCount(0)
+    await expect(page.locator('.task-list')).toHaveAttribute('data-title-strike', 'started')
     await page.getByRole('button', { name: 'Выполненные' }).click()
     await expect(page.getByRole('button', { name: 'Вернуть ' + title })).toBeDisabled()
   } finally {

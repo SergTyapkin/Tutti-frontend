@@ -85,6 +85,14 @@
       background-size 100% 1.5px
       color var(--muted)
 
+    &.rows-leave-active
+      pointer-events none
+      transition grid-template-rows .14s ease .2s, opacity .14s ease .2s
+
+    &.rows-leave-to
+      grid-template-rows 0fr
+      opacity 0
+
   &:hover, &:focus-within
     .edit-task
       opacity 1
@@ -145,7 +153,7 @@
   span
     background linear-gradient(currentColor, currentColor) no-repeat left center
     background-size 0 1.5px
-    transition background-size .21s ease .06s, color .16s
+    transition background-size .19s ease, color .16s
     box-decoration-break clone
 
   &:hover:not(:disabled)

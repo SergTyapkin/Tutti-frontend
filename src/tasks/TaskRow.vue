@@ -64,6 +64,7 @@ function update(changes) {
   <article
     ref="row"
     class="task-row"
+    :data-task-id="task.id"
     :class="{ complete: task.completed, 'is-linked': linked }"
     @mouseenter="state.focusTask(task)"
     @mouseleave="state.focusTask(null)"
