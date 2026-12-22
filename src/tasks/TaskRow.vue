@@ -120,23 +120,27 @@ function update(changes) {
                 <Pencil :size="15" />
               </button>
             </div>
-            <textarea
-              v-if="editing"
-              ref="descriptionEditor"
-              v-model="draft.description"
-              class="task-description task-edit"
-              aria-label="Описание задачи"
-              placeholder="Добавить описание"
-              rows="1"
-              maxlength="4000"
-              @keydown.ctrl.enter.prevent="saveEdit()"
-              @keydown.meta.enter.prevent="saveEdit()"
-              @keydown.esc.stop="editing = false"
-            />
-            <button v-else-if="task.description && task.editable" class="task-description" @click="edit('description')">
-              {{ task.description }}
-            </button>
-            <p v-else-if="task.description" class="task-description">{{ task.description }}</p>
+            <Transition name="fade" :css="!task.description">
+              <textarea
+                v-if="editing"
+                ref="descriptionEditor"
+                v-model="draft.description"
+                class="task-description task-edit"
+                aria-label="Описание задачи"
+                placeholder="Добавить описание"
+                rows="1"
+                maxlength="4000"
+                @keydown.ctrl.enter.prevent="saveEdit()"
+                @keydown.meta.enter.prevent="saveEdit()"
+                @keydown.esc.stop="editing = false"
+              />
+            </Transition>
+            <template v-if="!editing && task.description">
+              <button v-if="task.editable" class="task-description" @click="edit('description')">
+                {{ task.description }}
+              </button>
+              <p v-else class="task-description">{{ task.description }}</p>
+            </template>
             <Transition name="fade">
               <DeadlinePicker
                 v-if="task.due_date || editing"
