@@ -127,21 +127,27 @@
 
   > button
     width 100%
-    padding 13px 0 3px
+    margin-top 5px
+    padding 8px
+    border-radius 8px
     font-size 13px
     font-weight 700
+    color var(--muted)
+    transition color .15s, background-color .15s
+
+    &:hover, &:focus-visible
+      color #fff
+      background light-dark(#555b68, var(--hover))
 
   > .form
     margin-top 12px
 
     &.fade-enter-active, &.fade-leave-active
       overflow clip
-      max-height 320px
-      transition max-height .2s ease, opacity .15s, margin-top .18s
+      transition opacity .15s, transform .15s
 
     &.fade-enter-from, &.fade-leave-to
-      max-height 0
-      margin-top 0
+      transform translateY(-4px)
 
 .share-link canvas
   justify-self center

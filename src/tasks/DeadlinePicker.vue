@@ -11,6 +11,8 @@ const props = defineProps({
   disabled: Boolean,
   mode: { type: String, default: 'deadline' },
   field: { type: String, default: '' },
+  minDate: { type: String, default: '' },
+  maxDate: { type: String, default: '' },
 })
 const emit = defineEmits(['save'])
 const state = useWorkspace()
@@ -45,15 +47,19 @@ const label = computed(() => {
   return [day, props.time].filter(Boolean).join(' · ')
 })
 const cannotSave = computed(() =>
-  (props.mode === 'date' && !draftDate.value)
+  (props.mode === 'date' && (!draftDate.value || outsideBounds(draftDate.value)))
   || ((props.mode === 'time' || Boolean(draftTime.value)) && !normalized.value),
 )
 
+function outsideBounds(day) {
+  return day < props.minDate || (Boolean(props.maxDate) && day > props.maxDate)
+}
+
 function initialize(event) {
   if (event.newState !== 'open') return
-  draftDate.value = props.date
+  draftDate.value = outsideBounds(props.date) ? '' : props.date
   draftTime.value = props.time
-  month.value = (props.date || state.today).slice(0, 7) + '-01'
+  month.value = (draftDate.value || props.minDate || state.today).slice(0, 7) + '-01'
   showTimes.value = false
   const anchor = trigger.value.getBoundingClientRect()
   panel.value.style.left = Math.max(8, Math.min(anchor.left, window.innerWidth - 312)) + 'px'
@@ -141,6 +147,7 @@ function save() {
           type="button"
           :aria-label="day"
           :aria-pressed="day === draftDate"
+          :disabled="outsideBounds(day)"
           :class="{ outside: day.slice(0, 7) !== month.slice(0, 7), current: day === state.today }"
           @click="draftDate = day"
         >

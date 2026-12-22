@@ -1,7 +1,15 @@
 <script setup>
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import { MAX_OCCURRENCES } from './recurrence.js'
 
+defineProps({
+  count: { type: [Number, String], required: true },
+  error: { type: String, default: '' },
+  firstDay: { type: String, required: true },
+  maxDay: { type: String, required: true },
+})
+defineEmits(['count', 'last-day'])
 const rule = defineModel({ type: Object, required: true })
 const options = [
   { value: 'weeks', label: 'Недели' },
@@ -33,15 +41,30 @@ const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
         {{ label }}
       </label>
     </div>
-    <div class="field booking-picker">
-      Повторять до
-      <DeadlinePicker
-        mode="date"
-        field="Повторять до"
-        :date="rule.last_day"
-        @save="rule.last_day = $event"
-      />
+    <div class="fields">
+      <label>Количество занятий
+        <input
+          :value="count"
+          type="number"
+          min="2"
+          :max="MAX_OCCURRENCES"
+          required
+          @input="$emit('count', $event.target.value === '' ? '' : $event.target.valueAsNumber)"
+        >
+      </label>
+      <div class="field booking-picker">
+        Повторять до включительно
+        <DeadlinePicker
+          mode="date"
+          field="Повторять до"
+          label="Выбрать дату"
+          :date="rule.last_day"
+          :min-date="firstDay"
+          :max-date="maxDay"
+          @save="$emit('last-day', $event)"
+        />
+      </div>
     </div>
-    <p class="muted">До 100 занятий в пределах 366 дней. Дата окончания включается.</p>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
   </div>
 </template>

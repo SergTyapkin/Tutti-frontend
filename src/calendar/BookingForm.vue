@@ -8,6 +8,7 @@ import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import InstrumentMark from './InstrumentMark.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import RecurrenceFields from './RecurrenceFields.vue'
+import { MAX_OCCURRENCES, MAX_SERIES_DAYS, recurrenceDates, weekday } from './recurrence.js'
 
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
@@ -46,18 +47,35 @@ const invalidLesson = computed(() => isLesson.value && (
 ))
 const search = ref('')
 const repeating = ref(Boolean(original.repeating))
-function firstWeekday(day) {
-  return (new Date(day + 'T12:00Z').getUTCDay() + 6) % 7
-}
-
-const recurrence = ref(original.recurrence || {
-  unit: 'weeks',
-  interval: 1,
-  weekdays: [firstWeekday(form.day)],
-  last_day: changeDay(form.day, 28),
+const recurrence = ref({
+  unit: original.recurrence?.unit ?? 'weeks',
+  interval: original.recurrence?.interval ?? 1,
+  weekdays: [...(original.recurrence?.weekdays ?? [weekday(form.day)])],
+  last_day: original.recurrence?.last_day ?? '',
 })
+const seriesCount = ref(original.seriesCount ?? 4)
+const seriesEndField = ref(original.seriesEndField ?? 'count')
+const dates = computed(() => recurrenceDates(form.day, recurrence.value))
+const maxSeriesDay = computed(() => changeDay(form.day, MAX_SERIES_DAYS))
 const creatingSeries = computed(() => !original.id && isLesson.value && repeating.value)
-const advanced = ref(false)
+const seriesError = computed(() => {
+  if (!creatingSeries.value) return ''
+  const { unit, interval, weekdays, last_day: lastDay } = recurrence.value
+  if (!Number.isInteger(interval) || interval < 1 || interval > 52) {
+    return 'Укажите интервал от 1 до 52.'
+  }
+  if (unit === 'weeks' && !weekdays.includes(weekday(form.day))) {
+    return 'Отметьте день недели первого занятия.'
+  }
+  if (!Number.isInteger(seriesCount.value) || seriesCount.value < 2 || seriesCount.value > MAX_OCCURRENCES) {
+    return 'В серии должно быть от 2 до 100 занятий.'
+  }
+  if (!lastDay || lastDay > maxSeriesDay.value) {
+    return 'Конец серии должен быть в пределах 366 дней от первого занятия.'
+  }
+  return ''
+})
+const advanced = ref(repeating.value)
 const confirmCancel = ref(false)
 const filtered = computed(() => state.clients.filter(person =>
   person.name.toLowerCase().includes(search.value.trim().toLowerCase()),
@@ -74,14 +92,37 @@ watch(defaultTitle, (_, previous) => {
 })
 
 watch(() => form.day, (day, previous) => {
-  const { weekdays, last_day: lastDay } = recurrence.value
-  if (weekdays.length === 1 && weekdays[0] === firstWeekday(previous)) {
-    recurrence.value.weekdays = [firstWeekday(day)]
+  const { weekdays } = recurrence.value
+  if (weekdays.length === 1 && weekdays[0] === weekday(previous)) {
+    recurrence.value.weekdays = [weekday(day)]
   }
-  if (lastDay === changeDay(previous, 28)) recurrence.value.last_day = changeDay(day, 28)
 })
 
+function updateSeriesEnd() {
+  if (seriesEndField.value === 'date') {
+    seriesCount.value = dates.value.filter(day => day <= recurrence.value.last_day).length
+  } else {
+    recurrence.value.last_day = dates.value[seriesCount.value - 1] ?? ''
+  }
+}
+
+function setSeriesCount(value) {
+  seriesEndField.value = 'count'
+  seriesCount.value = value
+  updateSeriesEnd()
+}
+
+function setSeriesLastDay(day) {
+  seriesEndField.value = 'date'
+  recurrence.value.last_day = day
+  updateSeriesEnd()
+}
+
+watch(dates, updateSeriesEnd, { immediate: true })
+
 function save() {
+  if (seriesError.value) return
+
   submit(async () => {
     const body = {
       employee_id: form.employee_id,
@@ -130,7 +171,16 @@ function close() {
 }
 
 function createClient() {
-  state.open('client', { booking: { ...original, ...form, repeating: repeating.value, recurrence: recurrence.value } })
+  state.open('client', {
+    booking: {
+      ...original,
+      ...form,
+      repeating: repeating.value,
+      recurrence: recurrence.value,
+      seriesCount: seriesCount.value,
+      seriesEndField: seriesEndField.value,
+    },
+  })
 }
 </script>
 
@@ -251,13 +301,6 @@ function createClient() {
       </button>
     </fieldset>
 
-    <template v-if="isLesson && !original.id">
-      <label class="inline"><input v-model="repeating" type="checkbox"> Повторять занятие</label>
-      <Transition name="fade">
-        <RecurrenceFields v-if="repeating" v-model="recurrence" />
-      </Transition>
-    </template>
-
     <section v-if="isLesson" class="advanced">
       <button type="button" :aria-expanded="advanced" @click="advanced = !advanced">
         Дополнительно <ChevronDown :size="16" />
@@ -287,6 +330,21 @@ function createClient() {
               <UserRound :size="16" /> Индивидуальное
             </button>
           </div>
+          <template v-if="!original.id">
+            <label class="inline"><input v-model="repeating" type="checkbox"> Повторять занятие</label>
+            <Transition name="fade">
+              <RecurrenceFields
+                v-if="repeating"
+                v-model="recurrence"
+                :count="seriesCount"
+                :error="seriesError"
+                :first-day="form.day"
+                :max-day="maxSeriesDay"
+                @count="setSeriesCount"
+                @last-day="setSeriesLastDay"
+              />
+            </Transition>
+          </template>
         </div>
       </Transition>
     </section>
@@ -316,7 +374,7 @@ function createClient() {
         <Trash2 />
       </button>
       <button type="button" class="secondary" @click="close">{{ original.returnTo ? 'Назад' : 'Закрыть' }}</button>
-      <button class="primary" :disabled="busy || !teacher || invalidLesson">
+      <button class="primary" :disabled="busy || !teacher || invalidLesson || !!seriesError">
         {{ original.id ? 'Сохранить' : creatingSeries ? 'Создать серию' : isLesson ? 'Записать' : 'Добавить' }}
       </button>
     </div>
