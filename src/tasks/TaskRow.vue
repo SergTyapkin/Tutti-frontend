@@ -36,23 +36,30 @@ async function edit(field) {
   if (field === 'title') input?.select()
 }
 
-function saveText() {
+function saveEdit(deadline) {
   if (!editing.value) return
   editing.value = false
   const title = draft.value.title.trim() || props.task.title
   const description = draft.value.description.trim()
-  if (title !== props.task.title || description !== props.task.description) {
-    update({ title, description, version: draft.value.version })
+  if (deadline || title !== props.task.title || description !== props.task.description) {
+    update({ title, description, version: draft.value.version, ...deadline })
   }
 }
 
 function leaveEditor(event) {
-  if (!event.target.matches('textarea.task-edit')) return
-  if (!event.currentTarget.contains(event.relatedTarget)) saveText()
+  if (!event.target.closest('textarea.task-edit, .deadline-picker')) return
+
+  const { currentTarget, relatedTarget } = event
+  if (currentTarget.contains(relatedTarget)) return
+  if (!relatedTarget && currentTarget.querySelector('.deadline-panel:popover-open')) return
+
+  saveEdit()
 }
 
 function saveDeadline(date, time) {
-  update({ due_date: date || null, due_time: date && time ? time : null })
+  const deadline = { due_date: date || null, due_time: date && time ? time : null }
+  if (editing.value) saveEdit(deadline)
+  else update(deadline)
 }
 
 function update(changes) {
@@ -82,7 +89,7 @@ function update(changes) {
           <Check :size="15" />
         </button>
         <div class="task-text">
-          <div class="task-copy" @focusout="leaveEditor" @keydown.esc.stop="editing = false">
+          <div class="task-copy" @focusout="leaveEditor">
             <div class="task-heading">
               <textarea
                 v-if="editing"
@@ -92,7 +99,8 @@ function update(changes) {
                 aria-label="Название задачи"
                 rows="1"
                 maxlength="120"
-                @keydown.enter.prevent="saveText"
+                @keydown.enter.prevent="saveEdit()"
+                @keydown.esc.stop="editing = false"
               />
               <button
                 v-else
@@ -121,21 +129,24 @@ function update(changes) {
               placeholder="Добавить описание"
               rows="1"
               maxlength="4000"
-              @keydown.ctrl.enter.prevent="saveText"
-              @keydown.meta.enter.prevent="saveText"
+              @keydown.ctrl.enter.prevent="saveEdit()"
+              @keydown.meta.enter.prevent="saveEdit()"
+              @keydown.esc.stop="editing = false"
             />
             <button v-else-if="task.description && task.editable" class="task-description" @click="edit('description')">
               {{ task.description }}
             </button>
             <p v-else-if="task.description" class="task-description">{{ task.description }}</p>
+            <Transition name="fade">
+              <DeadlinePicker
+                v-if="task.due_date || editing"
+                :date="task.due_date || ''"
+                :time="shortTime(task.due_time)"
+                :disabled="busy || !task.editable"
+                @save="saveDeadline"
+              />
+            </Transition>
           </div>
-          <DeadlinePicker
-            :date="task.due_date || ''"
-            :time="shortTime(task.due_time)"
-            label="Без срока"
-            :disabled="busy || !task.editable"
-            @save="saveDeadline"
-          />
           <small v-if="showAssignee">{{ state.employee(task.assignee_id)?.name }}</small>
         </div>
       </div>
