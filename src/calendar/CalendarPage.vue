@@ -11,6 +11,10 @@ import './calendar.styl'
 
 const state = useWorkspace()
 const selection = ref(null)
+const gridScroll = useTemplateRef('gridScroll')
+const movingHeader = ref(false)
+let headerDrag
+let suppressHeaderClick = false
 const localClock = ref('')
 function refreshClock() {
   localClock.value = new Intl.DateTimeFormat('en-GB', {
@@ -95,6 +99,38 @@ function move(offset) {
   state.load(changeDay(state.day, offset))
 }
 
+function startHeaderDrag(event) {
+  if (event.pointerType !== 'mouse' || event.button !== 0) return
+  suppressHeaderClick = false
+  const grid = gridScroll.value
+  if (grid.scrollWidth <= grid.clientWidth) return
+
+  headerDrag = { pointerId: event.pointerId, x: event.clientX, scrollLeft: grid.scrollLeft }
+  const target = event.target.closest('.teacher') || event.currentTarget
+  target.setPointerCapture(event.pointerId)
+}
+
+function moveHeader(event) {
+  if (headerDrag?.pointerId !== event.pointerId) return
+  const distance = event.clientX - headerDrag.x
+  if (!movingHeader.value && Math.abs(distance) < 5) return
+
+  movingHeader.value = true
+  suppressHeaderClick = true
+  gridScroll.value.scrollLeft = headerDrag.scrollLeft - distance
+}
+
+function stopHeaderDrag(event) {
+  if (headerDrag?.pointerId !== event.pointerId) return
+  headerDrag = null
+  movingHeader.value = false
+}
+
+function openTeacher(event, employeeId) {
+  if (suppressHeaderClick && event.detail) return
+  state.open('employee', state.employee(employeeId))
+}
+
 function rangeStyle(start, end) {
   const offset = (minutes(start) / 60) - firstHour.value
   const duration = (minutes(end) - minutes(start)) / 60
@@ -174,18 +210,35 @@ function selected(column, hour) {
       </button>
     </header>
 
-    <div v-if="columns.length" class="grid-scroll">
+    <div v-if="columns.length" ref="gridScroll" class="grid-scroll">
       <div :key="state.day" class="day-grid" :style="{ '--columns': columns.length }">
         <div class="time-head" :title="state.session.timezone">{{ timeZoneLabel }}</div>
-        <div v-for="column in columns" :key="column.employee_id" class="teacher">
-          <PersonAvatar :name="state.employee(column.employee_id).name" />
-          <span>
-            {{ state.employee(column.employee_id).name }}
-            <small v-if="column.on_leave">В отпуске</small>
-            <small v-else class="teacher-instruments">
-              <InstrumentMark v-for="name in state.employee(column.employee_id).instruments" :key="name" :name="name" />
-            </small>
-          </span>
+        <div
+          class="teacher-head"
+          :class="{ 'is-dragging': movingHeader }"
+          @pointerdown="startHeaderDrag"
+          @pointermove="moveHeader"
+          @pointerup="stopHeaderDrag"
+          @pointercancel="stopHeaderDrag"
+          @lostpointercapture="stopHeaderDrag"
+        >
+          <button
+            v-for="column in columns"
+            :key="column.employee_id"
+            type="button"
+            class="teacher"
+            :aria-label="state.employee(column.employee_id).name"
+            @click="openTeacher($event, column.employee_id)"
+          >
+            <PersonAvatar :name="state.employee(column.employee_id).name" />
+            <span>
+              {{ state.employee(column.employee_id).name }}
+              <small v-if="column.on_leave">В отпуске</small>
+              <small v-else class="teacher-instruments">
+                <InstrumentMark v-for="name in state.employee(column.employee_id).instruments" :key="name" :name="name" />
+              </small>
+            </span>
+          </button>
         </div>
 
         <div class="time-axis">

@@ -9,7 +9,26 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel('Телефон').fill(TUTTI_PHONE)
   await page.getByLabel('Пароль', { exact: true }).fill(TUTTI_PASSWORD)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
-  await expect(page.locator('.teacher')).toHaveCount(4, { timeout: 15_000 })
+  await expect(page.locator('.teacher')).toHaveCount(16, { timeout: 20_000 })
+})
+
+test('drag the teacher header and open an employee card with a click', async ({ page }) => {
+  const grid = page.locator('.grid-scroll')
+  expect(await grid.evaluate(element => element.scrollWidth)).toBeGreaterThan(
+    await grid.evaluate(element => element.clientWidth),
+  )
+  const teacher = page.locator('.teacher').nth(3)
+  const box = await teacher.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 - 280, box.y + box.height / 2, { steps: 8 })
+  await page.mouse.up()
+  expect(await grid.evaluate(element => element.scrollLeft)).toBeGreaterThan(200)
+  const modal = page.getByRole('dialog')
+  await expect(modal).toHaveCount(0)
+  await teacher.locator('.avatar').click()
+  await expect(modal.getByRole('button', { name: 'Изменить данные' })).toBeVisible()
+  await expect(modal.getByRole('button', { name: 'Отпуска сотрудника' })).toBeVisible()
 })
 
 test('drag, individual booking, edit, cancel and search', async ({ page }) => {
@@ -21,7 +40,7 @@ test('drag, individual booking, edit, cancel and search', async ({ page }) => {
   const picker = page.locator('.date-picker .date-panel')
   await picker.getByRole('button', { name: 'Вперёд' }).click()
   await picker.getByRole('button', { name: target.toISOString().slice(0, 10), exact: true }).click()
-  await expect(page.locator('.teacher')).toHaveCount(4, { timeout: 15_000 })
+  await expect(page.locator('.teacher')).toHaveCount(16, { timeout: 20_000 })
   const slot = page.getByRole('button', { name: 'Анна Белова, 10:00' })
   const end = page.getByRole('button', { name: 'Анна Белова, 11:00' })
   await slot.dragTo(end)
@@ -115,10 +134,16 @@ test('create a series and resolve an affected booking before saving leave', asyn
 
     await page.getByRole('link', { name: 'Команда' }).click()
     await page.locator('.team-branch').getByRole('button', { name: /Анна Белова/ }).click()
-    await modal.getByRole('button', { name: 'Отпуска' }).click()
-    await pickDate('Первый день', dates[1])
-    await pickDate('Последний день', dates[1])
-    await modal.getByRole('button', { name: 'Проверить записи' }).click()
+    await modal.getByRole('button', { name: 'Отпуска сотрудника' }).click()
+    const range = modal.getByRole('group', { name: 'Даты отпуска' })
+    const start = range.getByRole('button', { name: dates[1], exact: true })
+    if (!await start.count()) await range.getByRole('button', { name: 'Следующий месяц' }).click()
+    const preview = modal.getByRole('button', { name: 'Проверить записи' })
+    await expect(preview).toBeDisabled()
+    await start.click()
+    await expect(preview).toBeDisabled()
+    await start.click()
+    await preview.click()
     await expect(modal.getByRole('button', { name: 'Сохранить отпуск' })).toHaveCount(0)
     await modal.getByRole('button', { name: new RegExp(subject) }).click()
     await modal.getByRole('button', { name: 'Отменить запись' }).click()
@@ -235,7 +260,7 @@ test('pick a month and add a break without clients', async ({ page }) => {
   await picker.locator('.picker-grid:not(.months) button[aria-pressed=true]').click()
   await expect(picker).toBeHidden()
   await page.getByRole('button', { name: 'Следующий день' }).click()
-  await expect(page.locator('.teacher')).toHaveCount(4)
+  await expect(page.locator('.teacher')).toHaveCount(16)
 
   const modal = page.getByRole('dialog')
   await page.getByRole('button', { name: 'Илья Миронов, 10:00' }).click()
@@ -304,6 +329,24 @@ test('create a position, issue a private QR invitation, edit the employee', asyn
   await row.getByText('Сохранить').click()
   await expect(modal.getByLabel('Имя и фамилия')).toHaveValue(name)
   await expect(modal.getByRole('button', { name: 'Должность', exact: true })).toContainText(position)
+  await modal.getByLabel('Ведёт приём').check()
+  await modal.getByLabel('Инструменты и типы занятий').fill('Гитара')
+  const schedule = modal.getByRole('group', { name: 'Рабочее время' })
+  await expect(schedule.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await schedule.getByLabel('Понедельник', { exact: true }).check()
+  await schedule.getByLabel('Среда', { exact: true }).check()
+  const times = [
+    ['Понедельник: начало', '10:00'],
+    ['Понедельник: конец', '15:30'],
+    ['Среда: начало', '13:00'],
+    ['Среда: конец', '18:30'],
+  ]
+  for (const [label, time] of times) {
+    await schedule.getByRole('button', { name: label }).click()
+    const picker = schedule.locator('.deadline-panel:popover-open')
+    await picker.getByLabel('Ввести время').fill(time)
+    await picker.getByRole('button', { name: 'Готово' }).click()
+  }
   await modal.getByText('Создать приглашение').click()
   await expect(modal.getByLabel('QR-код приглашения')).toBeVisible()
   const invitation = await modal.getByLabel('Ссылка на приглашение').inputValue()
@@ -317,7 +360,10 @@ test('create a position, issue a private QR invitation, edit the employee', asyn
   await guest.close()
   await modal.getByRole('button', { name: 'Готово', exact: true }).click()
   await page.locator('.team-branch .row-title').filter({ hasText: name }).click()
-  await modal.getByText('Изменить сотрудника').click()
+  await modal.getByText('Изменить данные').click()
+  for (const [label, time] of times) {
+    await expect(schedule.getByRole('button', { name: label })).toContainText(time)
+  }
   await modal.getByLabel('Имя и фамилия').fill(name + ' новый')
   await modal.getByText('Сохранить').click()
   await expect(page.locator('.team-branch .row-title').filter({ hasText: name + ' новый' })).toBeVisible()

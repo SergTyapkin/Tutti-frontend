@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { formatDay, shortTime } from '../shared/time.js'
-import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import DateRangePicker from './DateRangePicker.vue'
 import { openBooking } from './openBooking.js'
 
 const state = useWorkspace()
@@ -13,15 +13,15 @@ const path = '/employees/' + employee.id + '/leave'
 const periods = ref([])
 const review = ref(null)
 const deleting = ref(null)
-const form = reactive(dates ? { ...dates } : { first_day: state.today, last_day: state.today })
-const valid = computed(() => !!form.first_day && form.last_day >= form.first_day)
+const form = ref(dates ? { ...dates } : { first_day: '', last_day: '' })
+const valid = computed(() => !!form.value.first_day && form.value.last_day >= form.value.first_day)
 
 async function loadPeriods() {
   periods.value = await state.request(path)
 }
 
 async function loadPreview() {
-  review.value = await state.request(path + '/preview', { method: 'POST', body: { ...form } })
+  review.value = await state.request(path + '/preview', { method: 'POST', body: form.value })
 }
 
 onMounted(() => submit(async () => {
@@ -29,19 +29,14 @@ onMounted(() => submit(async () => {
   if (dates) await loadPreview()
 }))
 
-function choose(key, day) {
-  form[key] = day
-  review.value = null
-}
-
 function preview() {
-  submit(loadPreview)
+  if (valid.value) submit(loadPreview)
 }
 
 function save() {
   submit(async () => {
     try {
-      await state.request(path, { method: 'POST', body: { ...form } })
+      await state.request(path, { method: 'POST', body: form.value })
     } catch (reason) {
       if (reason.status === 409) await loadPreview()
       throw reason
@@ -63,7 +58,7 @@ function remove(period) {
 
 function visit(item) {
   if (item.id && state.can('calendar.write')) {
-    openBooking(state, item, { type: 'leave', data: { employee, dates: { ...form } } })
+    openBooking(state, item, { type: 'leave', data: { employee, dates: { ...form.value } } })
   }
 }
 </script>
@@ -96,28 +91,12 @@ function visit(item) {
       </li>
     </ul>
     <form class="form" @submit.prevent="preview">
-      <div class="fields">
-        <div class="field booking-picker">
-          Первый день
-          <DeadlinePicker
-            mode="date"
-            field="Первый день"
-            :date="form.first_day"
-            :disabled="busy"
-            @save="choose('first_day', $event)"
-          />
-        </div>
-        <div class="field booking-picker">
-          Последний день
-          <DeadlinePicker
-            mode="date"
-            field="Последний день"
-            :date="form.last_day"
-            :disabled="busy"
-            @save="choose('last_day', $event)"
-          />
-        </div>
-      </div>
+      <DateRangePicker
+        v-model="form"
+        :today="state.today"
+        :disabled="busy"
+        @update:model-value="review = null"
+      />
       <button class="secondary" :disabled="!valid || busy">Проверить записи</button>
     </form>
 

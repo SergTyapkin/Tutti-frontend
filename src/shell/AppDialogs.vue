@@ -19,13 +19,13 @@ const dialog = useTemplateRef('dialog')
 const { type, data } = state.modal
 const dialogs = {
   booking: [data.id ? 'Изменить запись' : 'Новая запись', BookingForm],
-  leave: ['Отпуска · ' + data.employee?.name, LeaveDialog],
+  leave: ['Отпуска сотрудника · ' + data.employee?.name, LeaveDialog],
   series: ['Занятия серии', SeriesDialog],
   task: [data.id ? 'Задача' : 'Новая задача', TaskForm],
   capacity: ['Лимиты занятий', CapacityForm],
   client: ['Новый клиент', ClientForm],
   editClient: ['Изменить клиента', ClientForm],
-  editEmployee: ['Изменить сотрудника', EmployeeForm],
+  editEmployee: ['Изменить данные', EmployeeForm],
   clientInfo: [data.name, SearchPanel],
   verifyPhone: [data.provider ? 'Привязать мессенджер' : 'Изменить телефон', PhoneDialog],
   account: ['Мой аккаунт', AccountPanel],

@@ -43,10 +43,10 @@ function switchEmployee() {
     <p v-if="data.instruments.length">{{ data.instruments.join(' · ') }}</p>
     <p v-if="!data.active" class="muted">Ожидает активации</p>
     <button v-if="data.editable" class="secondary" @click="state.open('editEmployee', data)">
-      <Pencil /> Изменить сотрудника
+      <Pencil /> Изменить данные
     </button>
     <button v-if="data.active && data.editable" class="secondary" @click="state.open('leave', { employee: data })">
-      <CalendarOff /> Отпуска
+      <CalendarOff /> Отпуска сотрудника
     </button>
     <p v-if="data.manager_id" class="muted">Прямой руководитель · {{ state.employee(data.manager_id)?.name }}</p>
     <button v-if="data.active && data.bookable && state.can('calendar.write')" class="primary" @click="state.open('booking', { employee_id: data.id })">
