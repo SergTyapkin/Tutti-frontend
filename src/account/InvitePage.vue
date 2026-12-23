@@ -49,7 +49,12 @@ async function activate() {
       <h1>Активация аккаунта</h1>
       <template v-if="account">
         <p>{{ account.name }}, подтвердите телефон и создайте пароль для входа.</p>
-        <VerifyPhone :providers="account.providers" :invitation="invitation" @verified="proof = $event" />
+        <VerifyPhone
+          :providers="account.providers"
+          :invitation="invitation"
+          :initial-phone="account.phone || ''"
+          @verified="proof = $event"
+        />
         <Transition name="fade">
           <div v-if="proof" class="form">
             <label>Новый пароль<input

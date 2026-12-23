@@ -5,6 +5,12 @@ import { changeDay, formatDay } from '../shared/time.js'
 import { useWorkspace } from '../workspace.js'
 
 const state = useWorkspace()
+const props = defineProps({
+  date: { type: String, default: '' },
+  minDate: { type: String, default: '' },
+})
+const emit = defineEmits(['select'])
+const dayValue = computed(() => props.date || state.day)
 const panel = useTemplateRef('panel')
 const trigger = useTemplateRef('trigger')
 const id = useId()
@@ -12,8 +18,8 @@ const month = ref('')
 const mode = ref('days')
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const selectedDate = computed(() => {
-  const sameYear = state.day.slice(0, 4) === state.today.slice(0, 4)
-  return formatDay(state.day, {
+  const sameYear = dayValue.value.slice(0, 4) === state.today.slice(0, 4)
+  return formatDay(dayValue.value, {
     day: 'numeric',
     month: 'long',
     year: sameYear ? undefined : 'numeric',
@@ -31,7 +37,7 @@ const days = computed(() => {
 function onOpen(event) {
   if (event.newState !== 'open') return
   mode.value = 'days'
-  month.value = state.day.slice(0, 7) + '-01'
+  month.value = dayValue.value.slice(0, 7) + '-01'
   const box = trigger.value.getBoundingClientRect()
   const left = Math.max(10, Math.min(window.innerWidth - 320, box.left))
   panel.value.style.left = left + 'px'
@@ -51,7 +57,8 @@ function chooseMonth(index) {
 
 function choose(day) {
   panel.value.hidePopover()
-  state.load(day)
+  if (props.date) emit('select', day)
+  else state.load(day)
 }
 </script>
 
@@ -88,7 +95,8 @@ function choose(day) {
             v-for="day in days"
             :key="day"
             :aria-label="day"
-            :aria-pressed="day === state.day"
+            :aria-pressed="day === dayValue"
+            :disabled="!!minDate && day < minDate"
             :class="{ outside: day.slice(0, 7) !== month.slice(0, 7), current: day === state.today }"
             @click="choose(day)"
           >

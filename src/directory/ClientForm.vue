@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import BalanceFields from './BalanceFields.vue'
+import ShareLink from '../shared/ShareLink.vue'
 import { moneyInput, parseMoney } from '../shared/money.js'
 
 const state = useWorkspace()
@@ -13,6 +14,7 @@ const phone = ref(client.phone || '')
 const keywords = ref(client.keywords || '')
 const comment = ref(client.comment || '')
 const booking = state.modal.data.booking
+const created = ref(null)
 const includeBalance = ref(false)
 const topUp = ref(null)
 const lessonPrice = ref('')
@@ -32,7 +34,8 @@ onMounted(() => {
 function save() {
   if (includeBalance.value && !topUp.value) return
   submit(async () => {
-    const body = { name: name.value, phone: phone.value || null, keywords: keywords.value || null }
+    const body = { name: name.value, keywords: keywords.value || null }
+    if (!client.active) body.phone = phone.value || null
     if (state.can('team.manage')) body.comment = comment.value || null
     if (canPrice && priceReady.value) {
       const value = lessonPrice.value.trim()
@@ -46,17 +49,27 @@ function save() {
       body,
     })
     await state.load()
-    if (booking) {
-      state.open('booking', { ...booking, client_ids: [...booking.client_ids, saved.id] })
+    if (booking && saved.invitation) {
+      created.value = saved
     } else {
       state.open('clientInfo', saved)
     }
   })
 }
+
+function continueBooking() {
+  state.open('booking', { ...booking, client_ids: [...booking.client_ids, created.value.id] })
+}
 </script>
 
 <template>
-  <form class="form" @submit.prevent="save">
+  <section v-if="created" class="form">
+    <h3>Приглашение для {{ created.name }}</h3>
+    <p class="muted">Передайте клиенту ссылку или QR-код для активации кабинета.</p>
+    <ShareLink :url="created.invitation" />
+    <button class="primary" @click="continueBooking">Продолжить запись</button>
+  </section>
+  <form v-else class="form" @submit.prevent="save">
     <label>Имя и фамилия<input
       v-model.trim="name"
       required
@@ -68,6 +81,7 @@ function save() {
       type="tel"
       maxlength="32"
       placeholder="Необязательно"
+      :readonly="client.active"
     ></label>
     <label>Ключевые слова <input v-model.trim="keywords" maxlength="500"></label>
     <label v-if="state.can('team.manage')">Комментарий для администраторов

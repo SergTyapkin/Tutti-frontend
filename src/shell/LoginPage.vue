@@ -1,21 +1,28 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ArrowRight, Eye, EyeOff } from '@lucide/vue'
 import { api, errorText } from '../shared/api.js'
 import { useWorkspace } from '../workspace.js'
 
 const state = useWorkspace()
+const route = useRoute()
+const clientLogin = computed(() => !!route.meta.client)
 const phone = ref('')
 const password = ref('')
 const visible = ref(false)
 const busy = ref(false)
+watch(clientLogin, () => {
+  state.error = ''
+  password.value = ''
+})
 
 async function submit() {
   if (busy.value) return
   busy.value = true
   state.error = ''
   try {
-    const session = await api('/session', {
+    const session = await api(clientLogin.value ? '/session/client' : '/session', {
       method: 'POST',
       body: { phone: phone.value.trim(), password: password.value },
     })
@@ -45,7 +52,7 @@ async function submit() {
     <form class="login-form form" @submit.prevent="submit">
       <div class="brand compact-brand"><img src="/tutti.svg" alt="">Tutti</div>
       <h1>Вход в Tutti</h1>
-      <p class="muted">Используйте аккаунт сотрудника</p>
+      <p class="muted">{{ clientLogin ? 'Кабинет клиента' : 'Аккаунт сотрудника' }}</p>
       <label>Телефон
         <input
           v-model="phone"
@@ -77,6 +84,9 @@ async function submit() {
       </label>
       <p v-if="state.error" class="alert" role="alert">{{ state.error }}</p>
       <button class="primary" :disabled="busy">{{ busy ? 'Вход…' : 'Войти' }}<ArrowRight /></button>
+      <RouterLink class="link" :to="clientLogin ? '/' : '/cabinet'">
+        {{ clientLogin ? 'Вход для сотрудников' : 'Вход для клиентов' }}
+      </RouterLink>
     </form>
   </main>
 </template>

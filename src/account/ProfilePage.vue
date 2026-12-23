@@ -114,7 +114,9 @@ function disconnect(provider) {
             <Pencil />
           </button>
         </div>
-        <p class="muted">Привяжите бота, чтобы получать уведомления и управлять Tutti через мессенджер.</p>
+        <p v-if="state.session.kind === 'staff'" class="muted">
+          Привяжите бота, чтобы получать уведомления и управлять Tutti через мессенджер.
+        </p>
         <div v-for="provider in ['telegram', 'max']" :key="provider" class="link-status">
           <span>{{ provider === 'telegram' ? 'Telegram' : 'MAX' }}</span>
           <template v-if="profile.linked.includes(provider)">

@@ -5,13 +5,24 @@ import { useWorkspace } from '../workspace.js'
 import { errorText } from '../shared/api.js'
 import { formatDay, shortTime } from '../shared/time.js'
 import ClientBalance from '../directory/ClientBalance.vue'
+import ShareLink from '../shared/ShareLink.vue'
+import { useSubmission } from '../shared/useSubmission.js'
 
 const state = useWorkspace()
 const client = state.modal.type === 'clientInfo' ? state.modal.data : null
+const invitation = ref(client?.invitation || '')
+const invitationRequest = useSubmission()
 const text = ref('')
 const error = ref('')
 const bookings = ref([])
 const pending = ref(false)
+
+function issueInvitation() {
+  invitationRequest.submit(async () => {
+    const result = await state.request('/clients/' + client.id + '/invite', { method: 'POST' })
+    invitation.value = result.invitation
+  })
+}
 
 const results = computed(() => {
   const commands = [
@@ -96,6 +107,14 @@ async function showBooking(result) {
           <dt>Комментарий для администраторов</dt><dd class="client-comment">{{ client.comment }}</dd>
         </template>
       </dl>
+      <section v-if="!client.active && state.can('clients.write')" class="form">
+        <h3>Кабинет клиента</h3>
+        <ShareLink v-if="invitation" :key="invitation" :url="invitation" />
+        <button class="secondary" :disabled="invitationRequest.busy.value" @click="issueInvitation">
+          {{ invitation ? 'Заменить ссылку' : 'Выпустить ссылку приглашения' }}
+        </button>
+        <p v-if="invitationRequest.error.value" class="alert" role="alert">{{ invitationRequest.error.value }}</p>
+      </section>
       <ClientBalance v-if="state.can('balances.read')" :client="client" />
       <button v-if="state.can('clients.write')" class="secondary" @click="state.open('editClient', client)">
         <Pencil /> Изменить клиента

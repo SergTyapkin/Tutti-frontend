@@ -54,7 +54,7 @@ export function provideWorkspace() {
     },
     pending: true,
     error: '',
-    can: permission => state.session?.permissions.includes(permission),
+    can: permission => state.session?.permissions?.includes(permission),
     employee: id => state.employees.find(person => person.id === id),
     client: id => state.clients.find(person => person.id === id),
     open(type, data = {}) {
@@ -108,7 +108,12 @@ export function provideWorkspace() {
     state.session = session
     state.today = dayInZone(session.timezone)
     state.day = state.today
-    if (switched || (router.currentRoute.value.name === 'clients' && !state.can('clients.read'))) {
+    if (session.kind === 'client') {
+      if (!router.currentRoute.value.meta.client) await router.replace('/cabinet')
+      return
+    }
+    if (switched || router.currentRoute.value.meta.client
+      || (router.currentRoute.value.name === 'clients' && !state.can('clients.read'))) {
       await overlays.settle()
       await router.replace('/')
     }
@@ -116,6 +121,7 @@ export function provideWorkspace() {
   }
 
   async function load(day = state.day) {
+    if (state.session?.kind === 'client') return
     loading?.abort()
     loading = new AbortController()
     const { signal } = loading
@@ -188,12 +194,13 @@ export function provideWorkspace() {
   }
 
   async function logout() {
+    const destination = state.session?.kind === 'client' ? '/cabinet' : '/'
     try {
       await request('/session', { method: 'DELETE' })
       reset()
       sessions.postMessage('changed')
       await overlays.settle()
-      await router.replace('/')
+      await router.replace(destination)
     } catch (error) {
       if (state.session) state.error = errorText(error)
     }

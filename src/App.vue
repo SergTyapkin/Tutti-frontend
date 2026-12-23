@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { ListChecks } from '@lucide/vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, errorText } from './shared/api.js'
 import { dayInZone } from './shared/time.js'
 import { provideWorkspace } from './workspace.js'
@@ -10,16 +10,25 @@ import AppHeader from './shell/AppHeader.vue'
 import SideNav from './shell/SideNav.vue'
 import TaskList from './tasks/TaskList.vue'
 import AppDialogs from './shell/AppDialogs.vue'
+import ClientShell from './client/ClientShell.vue'
 import './styles/shell.styl'
 import './styles/controls.styl'
 
 const route = useRoute()
+const router = useRouter()
 const state = provideWorkspace()
 const tasksOpen = ref(false)
 
 watch(() => state.session?.theme, theme => {
   document.documentElement.dataset.theme = theme || 'system'
 }, { immediate: true, flush: 'sync' })
+
+watch(() => route.name, name => {
+  const kind = state.session?.kind
+  if (!kind || name === 'invite') return
+  if (kind === 'staff' && route.meta.client) void router.replace('/')
+  if (kind === 'client' && !route.meta.client) void router.replace('/cabinet')
+})
 
 async function restore() {
   state.pending = true
@@ -37,7 +46,7 @@ function clearSelection(event) {
 
 function handleShortcut(event) {
   if (event.key === 'Escape') state.clearTaskFocus()
-  if (state.session && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+  if (state.session?.kind === 'staff' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     if (!state.modal) state.open('search')
   }
@@ -60,8 +69,9 @@ onUnmounted(() => {
 
 <template>
   <RouterView v-if="route.name === 'invite'" />
+  <ClientShell v-else-if="state.session?.kind === 'client'" :key="state.session.client_id" />
   <div
-    v-else-if="state.session"
+    v-else-if="state.session && !route.meta.client"
     :key="state.session.employee.id"
     class="workspace"
     @pointerdown="clearSelection"
@@ -98,6 +108,6 @@ onUnmounted(() => {
     </Transition>
   </div>
 
-  <div v-else-if="state.pending" class="loader" role="status">Загрузка Tutti…</div>
+  <div v-else-if="state.pending || state.session" class="loader" role="status">Загрузка Tutti…</div>
   <LoginPage v-else />
 </template>
