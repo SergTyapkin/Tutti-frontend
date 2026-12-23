@@ -5,15 +5,18 @@ import { useWorkspace } from '../workspace.js'
 import BookingForm from '../calendar/BookingForm.vue'
 import LeaveDialog from '../calendar/LeaveDialog.vue'
 import SeriesDialog from '../calendar/SeriesDialog.vue'
+import LessonReviews from '../calendar/LessonReviews.vue'
 import TaskForm from '../tasks/TaskForm.vue'
 import CapacityForm from '../directory/CapacityForm.vue'
 import ClientForm from '../directory/ClientForm.vue'
+import ClientGroups from '../directory/ClientGroups.vue'
 import ClientTopUp from '../directory/ClientTopUp.vue'
 import EmployeeForm from '../directory/EmployeeForm.vue'
 import AccountPanel from './AccountPanel.vue'
 import SearchPanel from './SearchPanel.vue'
 
 import PhoneDialog from '../account/PhoneDialog.vue'
+import BookingPolicyForm from '../account/BookingPolicyForm.vue'
 
 const state = useWorkspace()
 const dialog = useTemplateRef('dialog')
@@ -22,9 +25,12 @@ const dialogs = {
   booking: [data.id ? 'Изменить запись' : 'Новая запись', BookingForm],
   leave: ['Отпуска сотрудника · ' + data.employee?.name, LeaveDialog],
   series: ['Занятия серии', SeriesDialog],
+  reviews: ['Отзывы о занятиях', LessonReviews],
   task: [data.id ? 'Задача' : 'Новая задача', TaskForm],
   capacity: ['Лимиты занятий', CapacityForm],
+  bookingPolicy: ['Правила самостоятельной записи', BookingPolicyForm],
   client: ['Новый клиент', ClientForm],
+  clientGroups: ['Группы клиентов', ClientGroups],
   editClient: ['Изменить клиента', ClientForm],
   topUp: ['Пополнить баланс · ' + data.client?.name, ClientTopUp],
   editEmployee: ['Изменить данные', EmployeeForm],

@@ -6,14 +6,19 @@ import { moneyInput, parseMoney } from '../shared/money.js'
 const props = defineProps({
   price: { type: Number, default: null },
   incomeOption: { type: Boolean, default: true },
+  initial: { type: Object, default: null },
 })
 const result = defineModel({ type: Object, default: null })
 const requestId = crypto.randomUUID()
-const excluded = ref(false)
-const misses = ref('')
+const excluded = ref(props.initial?.excluded_from_income ?? false)
+const misses = ref(String(props.initial?.misses ?? ''))
 const invalid = ref(false)
-const values = reactive({ amount: '', quantity: '', price: props.price ? moneyInput(props.price) : '' })
-let editable = values.price ? ['price'] : []
+const values = reactive({
+  amount: props.initial?.amount ? moneyInput(props.initial.amount) : '',
+  quantity: props.initial?.quantity ? String(props.initial.quantity) : '',
+  price: props.initial?.price || props.price ? moneyInput(props.initial?.price || props.price) : '',
+})
+let editable = values.amount ? ['amount', 'quantity'] : values.price ? ['price'] : []
 const fields = [
   { name: 'amount', label: 'Сумма, ₽' },
   { name: 'quantity', label: 'Кол-во занятий' },

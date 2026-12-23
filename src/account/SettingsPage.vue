@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { ChevronRight, ContactRound, ListFilter, UsersRound, Bot } from '@lucide/vue'
+import { ChevronRight, ContactRound, ListFilter, UsersRound, Bot, CalendarClock, Star } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 
@@ -56,10 +56,20 @@ function chooseTheme(value) {
         <p v-if="error" class="alert" role="alert">{{ error }}</p>
       </fieldset>
       <button class="result" @click="state.navigate('/account')"><ContactRound /> Мой аккаунт <ChevronRight /></button>
+      <button
+        v-if="state.session.employee.bookable || state.can('team.manage')"
+        class="result"
+        @click="state.open('reviews')"
+      >
+        <Star /> Отзывы о занятиях <ChevronRight />
+      </button>
       <button v-if="state.can('positions.manage')" class="result" @click="state.navigate('/settings/bots')"><Bot /> Боты Telegram и MAX <ChevronRight /></button>
       <template v-if="state.can('team.manage')">
         <button class="result" @click="state.navigate('/positions')"><UsersRound /> Должности и доступы <ChevronRight /></button>
+      </template>
+      <template v-if="state.session.scopes['team.manage'] === 'organization'">
         <button class="result" @click="state.open('capacity')"><ListFilter /> Лимиты занятий <ChevronRight /></button>
+        <button class="result" @click="state.open('bookingPolicy')"><CalendarClock /> Самостоятельная запись <ChevronRight /></button>
       </template>
     </div>
   </section>

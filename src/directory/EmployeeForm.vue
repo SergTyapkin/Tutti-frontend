@@ -35,6 +35,7 @@ const invalidBooking = computed(() => bookable.value && (
 const form = reactive({
   name: '',
   position_id: '',
+  position_ids: [],
   manager_id: state.session.employee.id,
 })
 const managers = computed(() => state.employees.filter(person => person.id !== original.id).map(person => ({
@@ -44,7 +45,10 @@ const managers = computed(() => state.employees.filter(person => person.id !== o
 const options = computed(() => positions.value.map(item => ({
   value: item.id,
   label: item.name,
-  disabled: !item.permissions.every(permission => state.can(permission)),
+  disabled: !item.permissions.every(permission => {
+    const levels = { own: 1, reports: 2, organization: 3 }
+    return (levels[state.session.scopes[permission]] || 0) >= levels[item.scopes?.[permission] || 'organization']
+  }),
 })))
 
 onMounted(() => submit(async () => {
@@ -53,6 +57,7 @@ onMounted(() => submit(async () => {
     const data = original.restored ? original : await state.request('/employees/' + original.id)
     form.name = data.name
     form.position_id = data.position_id
+    form.position_ids = data.position_ids || []
     form.manager_id = data.manager_id
     form.version = data.version
     instruments.value = [...data.instruments]
@@ -69,7 +74,8 @@ onMounted(() => submit(async () => {
 function values() {
   const days = shifts.value.map(({ weekday, opens, closes }) => ({ weekday, opens, closes }))
   const schedule = bookable.value ? { days } : null
-  return { ...form, instruments: [...instruments.value], schedule }
+  const position_ids = [...new Set([form.position_id, ...form.position_ids].filter(Boolean))]
+  return { ...form, position_ids, instruments: [...instruments.value], schedule }
 }
 
 function validDay(day) {
@@ -157,7 +163,7 @@ function save() {
       maxlength="120"
     ></label>
     <div class="field">
-      Должность
+      Основная должность
       <ChoiceMenu
         v-model="form.position_id"
         label="Должность"
@@ -166,6 +172,20 @@ function save() {
         @action="createPosition"
       />
     </div>
+    <details v-if="options.some(item => item.value !== form.position_id)">
+      <summary>Дополнительные должности</summary>
+      <div class="form">
+        <label v-for="item in options.filter(option => option.value !== form.position_id)" :key="item.value" class="inline">
+          <input
+            v-model="form.position_ids"
+            type="checkbox"
+            :value="item.value"
+            :disabled="item.disabled"
+          >
+          {{ item.label }}
+        </label>
+      </div>
+    </details>
     <div v-if="form.manager_id !== null" class="field">
       Прямой руководитель
       <ChoiceMenu v-model="form.manager_id" label="Прямой руководитель" :options="managers" />

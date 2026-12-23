@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, Trash2, Plus, UserRound, X } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
@@ -9,6 +9,8 @@ import InstrumentMark from './InstrumentMark.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import RecurrenceFields from './RecurrenceFields.vue'
 import AttendancePanel from './AttendancePanel.vue'
+import LessonReviews from './LessonReviews.vue'
+import { groupLabel } from '../directory/clientGroups.js'
 import { moneyInput, parseMoney } from '../shared/money.js'
 import { MAX_OCCURRENCES, MAX_SERIES_DAYS, recurrenceDates, weekday } from './recurrence.js'
 
@@ -30,6 +32,7 @@ const form = reactive({
   start: shortTime(original.start) || '10:00',
   end: shortTime(original.end) || '11:00',
   kind: original.kind || 'lesson',
+  trial: original.trial ?? false,
   instrument: original.instrument || '',
   subject: original.subject || '',
   client_ids: [...(original.client_ids || [])],
@@ -89,6 +92,24 @@ const seriesError = computed(() => {
 })
 const advanced = ref(repeating.value)
 const confirmCancel = ref(false)
+const seriesScope = ref('single')
+const groups = ref([])
+const chosenGroup = ref('')
+const groupOptions = computed(() => groups.value.map(item => ({
+  value: item.id,
+  label: groupLabel(item, state.client),
+})))
+onMounted(() => {
+  if (!finishedLesson && state.can('clients.read')) {
+    submit(async () => { groups.value = await state.request('/client-groups') })
+  }
+})
+
+function addGroup(id) {
+  const group = groups.value.find(item => item.id === id)
+  if (group) form.client_ids = [...new Set([...form.client_ids, ...group.clients])]
+  chosenGroup.value = ''
+}
 const filtered = computed(() => state.clients.filter(person =>
   person.name.toLowerCase().includes(search.value.trim().toLowerCase()),
 ))
@@ -142,6 +163,7 @@ function save(confirmInsufficient = false) {
       start: form.start,
       end: form.end,
       kind: form.kind,
+      trial: isLesson.value && form.trial,
       subject: form.subject.trim() || defaultTitle.value,
       instrument: isLesson.value && form.instrument ? form.instrument : null,
       client_ids: isLesson.value ? form.client_ids : [],
@@ -157,6 +179,11 @@ function save(confirmInsufficient = false) {
       if (creatingSeries.value) {
         await state.request('/appointment-series', {
           method: 'POST', body: { booking: body, recurrence: recurrence.value },
+        })
+      } else if (original.series_id && seriesScope.value !== 'single') {
+        await state.request('/appointment-series/' + original.series_id, {
+          method: 'PUT',
+          body: { occurrence_id: original.id, version: original.version, scope: seriesScope.value, booking: body },
         })
       } else {
         const path = original.id ? '/appointments/' + original.id : '/appointments'
@@ -184,8 +211,25 @@ async function finish() {
 
 function remove() {
   submit(async () => {
-    await state.request('/appointments/' + original.id + '?version=' + original.version, { method: 'DELETE' })
+    if (original.series_id && seriesScope.value !== 'single') {
+      await state.request('/appointment-series/' + original.series_id + '/cancel', {
+        method: 'POST',
+        body: { occurrence_id: original.id, version: original.version, scope: seriesScope.value },
+      })
+    } else {
+      await state.request('/appointments/' + original.id + '?version=' + original.version, { method: 'DELETE' })
+    }
     await finish()
+  })
+}
+
+function setTrial(value) {
+  submit(async () => {
+    const updated = await state.request('/appointments/' + original.id + '/trial', {
+      method: 'PUT', body: { value, version: original.version },
+    })
+    state.open('booking', { ...original, ...updated })
+    await state.load(form.day)
   })
 }
 
@@ -232,6 +276,15 @@ function createClient() {
       </button>
     </header>
     <template v-if="finishedLesson">
+      <label class="inline">
+        <input
+          type="checkbox"
+          :checked="original.trial"
+          :disabled="busy"
+          @change="setTrial($event.target.checked)"
+        >
+        Пробное занятие
+      </label>
       <p>{{ original.subject }} · {{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
       <button
         v-if="original.series_id"
@@ -242,9 +295,22 @@ function createClient() {
         Посмотреть всю серию
       </button>
       <AttendancePanel :booking="original" />
+      <LessonReviews
+        v-if="original.employee_id === state.session.employee.id || state.can('team.manage')"
+        :booking-id="original.id"
+      />
     </template>
     <template v-else>
       <div v-if="original.series_id" class="field">
+        <ChoiceMenu
+          v-model="seriesScope"
+          label="Применить изменения"
+          :options="[
+            { value: 'single', label: 'Только это занятие' },
+            { value: 'following', label: 'Это и следующие' },
+            { value: 'all', label: 'Все предстоящие занятия' },
+          ]"
+        />
         <p class="muted">
           Изменения касаются этого занятия.
           <template v-if="original.original_day !== form.day">
@@ -291,6 +357,10 @@ function createClient() {
         </div>
       </div>
 
+      <label v-if="isLesson" class="inline">
+        <input v-model="form.trial" type="checkbox">
+        Пробное занятие
+      </label>
       <fieldset v-if="isLesson && instruments.length" class="instrument-field">
         <legend>Предмет</legend>
         <div class="instrument-options">
@@ -311,6 +381,14 @@ function createClient() {
       </label>
       <fieldset v-if="isLesson" class="participants">
         <legend>Клиенты · {{ form.client_ids.length }} из {{ effective }}</legend>
+        <ChoiceMenu
+          v-if="groupOptions.length"
+          :model-value="chosenGroup"
+          label="Добавить группу"
+          placeholder="Выберите группу"
+          :options="groupOptions"
+          @update:model-value="addGroup"
+        />
         <input
           v-model="search"
           type="search"
@@ -411,7 +489,11 @@ function createClient() {
         </div>
       </section>
       <div v-else-if="confirmCancel" class="actions">
-        {{ original.series_id ? 'Отменить только это занятие?' : 'Отменить запись?' }}
+        {{ {
+          single: 'Отменить эту запись?',
+          following: 'Отменить это и следующие занятия серии?',
+          all: 'Отменить все предстоящие занятия серии?',
+        }[seriesScope] }}
         <button type="button" class="secondary" @click="confirmCancel = false">Нет</button>
         <button
           type="button"

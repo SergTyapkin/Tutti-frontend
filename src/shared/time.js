@@ -25,7 +25,10 @@ export function minutes(clock) {
 }
 
 export function clockAt(hour) {
-  return String(hour).padStart(2, '0') + ':00'
+  const total = Math.round(hour * 60)
+  const hours = String(Math.floor(total / 60)).padStart(2, '0')
+  const remainder = String(total % 60).padStart(2, '0')
+  return hours + ':' + remainder
 }
 
 export function hourRange(first, last) {

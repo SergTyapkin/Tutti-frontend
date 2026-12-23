@@ -13,6 +13,7 @@ const path = '/employees/' + employee.id + '/leave'
 const periods = ref([])
 const review = ref(null)
 const deleting = ref(null)
+const taskResult = ref(null)
 const form = ref(dates ? { ...dates } : { first_day: '', last_day: '' })
 const valid = computed(() => !!form.value.first_day && form.value.last_day >= form.value.first_day)
 
@@ -21,6 +22,7 @@ async function loadPeriods() {
 }
 
 async function loadPreview() {
+  taskResult.value = null
   review.value = await state.request(path + '/preview', { method: 'POST', body: form.value })
 }
 
@@ -31,6 +33,14 @@ onMounted(() => submit(async () => {
 
 function preview() {
   if (valid.value) submit(loadPreview)
+}
+
+function addTasks() {
+  submit(async () => {
+    const result = await state.request(path + '/tasks', { method: 'POST', body: form.value })
+    taskResult.value = result.count
+    await state.load()
+  })
 }
 
 function save() {
@@ -119,6 +129,18 @@ function visit(item) {
               </button>
             </li>
           </ul>
+          <button
+            v-if="state.can('calendar.write')"
+            type="button"
+            class="secondary"
+            :disabled="busy"
+            @click="addTasks"
+          >
+            Добавить в мои задачи
+          </button>
+          <p v-if="taskResult !== null" class="muted" role="status">
+            {{ taskResult ? 'Задач добавлено · ' + taskResult : 'Новых задач для этого периода нет.' }}
+          </p>
         </template>
         <template v-else>
           <p class="muted">Затронутых записей нет.</p>

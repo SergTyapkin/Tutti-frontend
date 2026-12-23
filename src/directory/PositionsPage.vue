@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { Plus } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
+import ChoiceMenu from '../shared/ChoiceMenu.vue'
 
 const state = useWorkspace()
 const route = useRoute()
@@ -23,9 +24,15 @@ const rights = [
   ['payroll.manage', 'Зарплаты и уведомления о выплатах'],
 ]
 const clientRights = ['clients.write', 'calendar.write', 'balances.read', 'balances.write', 'prices.manage']
+const scopes = [
+  { value: 'own', label: 'Только свои' },
+  { value: 'reports', label: 'Свои и прямых подчинённых' },
+  { value: 'organization', label: 'Вся организация' },
+]
+const orgOnly = ['finance.manage', 'payroll.manage']
 
 function addRow() {
-  rows.value.unshift({ name: '', permissions: [] })
+  rows.value.unshift({ name: '', permissions: [], scopes: {} })
 }
 
 onMounted(() => submit(async () => {
@@ -50,6 +57,13 @@ function toggle(row, permission, enabled) {
     }
   }
   row.permissions = [...values]
+  row.scopes = Object.fromEntries(Object.entries(row.scopes).filter(([key]) => values.has(key)))
+  row.saved = false
+}
+
+function chooseScope(row, permission, scope) {
+  row.scopes[permission] = scope
+  row.saved = false
 }
 
 async function restoreForm(positionId) {
@@ -63,7 +77,7 @@ async function restoreForm(positionId) {
 
 function save(row) {
   submit(async () => {
-    const body = { name: row.name.trim(), permissions: row.permissions }
+    const body = { name: row.name.trim(), permissions: row.permissions, scopes: row.scopes }
     if (row.id) body.version = row.version
     const saved = await state.request(row.id ? '/positions/' + row.id : '/positions', {
       method: row.id ? 'PUT' : 'POST',
@@ -125,6 +139,17 @@ function save(row) {
                 :checked="row.permissions.includes(permission)"
                 @change="toggle(row, permission, $event.target.checked)"
               >
+              <ChoiceMenu
+                v-if="canEdit && row.permissions.includes(permission) && !orgOnly.includes(permission)"
+                :model-value="row.scopes[permission] || 'organization'"
+                compact
+                :label="'Область · ' + label"
+                :options="scopes"
+                @update:model-value="chooseScope(row, permission, $event)"
+              />
+              <small v-else-if="!canEdit && row.permissions.includes(permission)">
+                {{ scopes.find(item => item.value === (row.scopes[permission] || 'organization')).label }}
+              </small>
             </td>
             <td v-if="canEdit">
               <button class="link" :disabled="busy || !row.name.trim() || row.saved" @click="save(row)">

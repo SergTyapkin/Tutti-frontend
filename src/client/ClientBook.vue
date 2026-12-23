@@ -14,6 +14,8 @@ const state = useWorkspace()
 const route = useRoute()
 const { submit, busy, error } = useSubmission()
 const confirmation = useTemplateRef('confirmation')
+const movingId = typeof route.query.move === 'string' ? route.query.move : ''
+const moving = ref(null)
 const teacherId = ref(typeof route.query.teacher === 'string' ? route.query.teacher : '')
 const mode = ref(teacherId.value ? 'teacher' : 'date')
 const day = ref(state.today)
@@ -52,9 +54,17 @@ const subjects = computed(() => (selected.value?.teacher.subjects || []).map(nam
 const canBook = computed(() => selected.value && (selected.value.fixed || subjects.value.length < 2 || !!subject.value))
 const gridSelection = computed(() => selected.value && { ...selected.value, end: Number(ending.value) })
 
-onMounted(() => submit(async () => { roster.value = await state.request('/portal/teachers') }))
+onMounted(() => submit(async () => {
+  if (movingId) {
+    moving.value = await state.request('/portal/bookings/' + encodeURIComponent(movingId) + '/move')
+    teacherId.value = moving.value.teacher
+    mode.value = 'teacher'
+    return
+  }
+  roster.value = await state.request('/portal/teachers')
+}))
 
-watch([day, filter, mode, refresh], async (_, __, onCleanup) => {
+watch([day, filter, mode, refresh, moving], async (_, __, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   selected.value = null
@@ -62,7 +72,7 @@ watch([day, filter, mode, refresh], async (_, __, onCleanup) => {
   hour.value = null
   loadError.value = ''
   availability.value = []
-  if (byTeacher.value && !teacherId.value) {
+  if ((movingId && !moving.value) || (byTeacher.value && !teacherId.value)) {
     loading.value = false
     return
   }
@@ -70,7 +80,9 @@ watch([day, filter, mode, refresh], async (_, __, onCleanup) => {
   const parameters = new URLSearchParams({ day: day.value })
   if (filter.value) parameters.set('employee_id', filter.value)
   try {
-    availability.value = await state.request('/portal/availability?' + parameters, { signal: controller.signal })
+    const path = movingId ? '/portal/bookings/' + encodeURIComponent(movingId) + '/move-options' : '/portal/availability'
+    if (movingId) parameters.delete('employee_id')
+    availability.value = await state.request(path + '?' + parameters, { signal: controller.signal })
   } catch (reason) {
     if (!controller.signal.aborted) loadError.value = errorText(reason)
   } finally {
@@ -110,7 +122,8 @@ function save(confirmed = false) {
   if (!canBook.value) return
   submit(async () => {
     try {
-      await state.request('/portal/bookings', { method: 'POST', body: {
+      const path = movingId ? '/portal/bookings/' + encodeURIComponent(movingId) + '/move' : '/portal/bookings'
+      await state.request(path, { method: 'POST', body: {
         employee_id: selected.value.teacher.id,
         day: day.value,
         start: clockAt(selected.value.start),
@@ -133,13 +146,13 @@ function save(confirmed = false) {
 
 <template>
   <section class="client-book form">
-    <h1>Запись на занятие</h1>
-    <div class="tabs">
+    <h1>{{ movingId ? 'Перенос занятия' : 'Запись на занятие' }}</h1>
+    <div v-if="!movingId" class="tabs">
       <button :class="{ chosen: byTeacher }" :disabled="busy" @click="mode = 'teacher'">По педагогу</button>
       <button :class="{ chosen: !byTeacher }" :disabled="busy" @click="mode = 'date'">По дате и времени</button>
     </div>
     <Transition name="fade">
-      <section v-if="byTeacher" class="form">
+      <section v-if="byTeacher && !movingId" class="form">
         <template v-if="experienced.length">
           <h2>Ваши педагоги</h2>
           <div class="teacher-choices">
@@ -172,7 +185,7 @@ function save(confirmed = false) {
         </div>
       </section>
     </Transition>
-    <div class="client-date">
+    <div v-if="!movingId || moving" class="client-date">
       <button
         class="icon"
         aria-label="Предыдущий день"
@@ -188,7 +201,7 @@ function save(confirmed = false) {
     <p v-else-if="loadError" class="alert" role="alert">{{ loadError }}</p>
     <p v-else-if="byTeacher && !teacherId" class="muted">Выберите педагога.</p>
     <ClientSlotGrid
-      v-else
+      v-else-if="!movingId || moving"
       :teachers="availability"
       :chosen="gridSelection"
       :time="hour"
@@ -240,9 +253,11 @@ function save(confirmed = false) {
             :disabled="busy"
             @click="save(true)"
           >
-            Всё равно записаться
+            {{ movingId ? 'Всё равно перенести' : 'Всё равно записаться' }}
           </button>
-          <button v-else class="primary" :disabled="busy || !canBook">Подтвердить запись</button>
+          <button v-else class="primary" :disabled="busy || !canBook">
+            {{ movingId ? 'Подтвердить перенос' : 'Подтвердить запись' }}
+          </button>
         </div>
       </form>
     </Transition>

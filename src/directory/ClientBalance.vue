@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
+import BalanceFields from './BalanceFields.vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { balanceLabels, formatMoney } from '../shared/money.js'
@@ -17,7 +18,10 @@ const plan = ref('')
 const exclude = ref(false)
 let saleId = crypto.randomUUID()
 const url = '/clients/' + props.client.id
-const statuses = { active: 'Активен', frozen: 'Заморожен', expired: 'Истёк' }
+const statuses = { active: 'Активен', frozen: 'Заморожен', expired: 'Истёк', returned: 'Возвращён и закрыт' }
+const returning = ref(null)
+const correction = ref(null)
+const corrected = ref(null)
 
 async function load() {
   const [account, subscriptions] = await Promise.all([
@@ -72,6 +76,25 @@ function freeze(item) {
     await load()
   })
 }
+
+function returnMembership(item) {
+  submit(async () => {
+    await state.request(url + '/memberships/' + item.id + '/return', { method: 'POST' })
+    returning.value = null
+    await load()
+  })
+}
+
+function saveCorrection() {
+  if (!corrected.value) return
+  submit(async () => {
+    const body = { ...corrected.value, version: correction.value.version }
+    delete body.request_id
+    await state.request(url + '/top-ups/' + correction.value.id, { method: 'PUT', body })
+    correction.value = null
+    await load()
+  })
+}
 </script>
 
 <template>
@@ -114,13 +137,27 @@ function freeze(item) {
             {{ freezeItem.resumed_on ? 'до ' + formatDay(freezeItem.resumed_on) : '' }}
           </small>
           <button
-            v-if="state.can('balances.write') && item.status !== 'expired'"
+            v-if="state.can('balances.write') && ['active', 'frozen'].includes(item.status)"
             class="link"
             :disabled="busy"
             @click="freeze(item)"
           >
             {{ item.status === 'frozen' ? 'Возобновить' : 'Заморозить' }}
           </button>
+          <div v-if="state.can('balances.write') && item.status !== 'returned'" class="actions">
+            <template v-if="returning === item.id">
+              <button class="secondary" :disabled="busy" @click="returning = null">Отмена</button>
+              <button class="danger" :disabled="busy" @click="returnMembership(item)">Подтвердить закрытие</button>
+            </template>
+            <button
+              v-else
+              class="link"
+              :disabled="busy"
+              @click="returning = item.id"
+            >
+              Отметить возвращённым и закрыть
+            </button>
+          </div>
         </article>
       </template>
       <details v-if="balance.entries.length">
@@ -133,8 +170,25 @@ function freeze(item) {
             </span>
             <strong v-if="entry.amount">{{ formatMoney(entry.amount) }}</strong>
             <small v-if="entry.misses">Пропуски {{ entry.misses }}</small>
+            <button
+              v-if="entry.kind === 'top_up' && state.can('balances.write')"
+              type="button"
+              class="link"
+              :disabled="busy"
+              @click="correction = entry; corrected = null"
+            >
+              Исправить
+            </button>
           </li>
         </ul>
+        <form v-if="correction" class="form" @submit.prevent="saveCorrection">
+          <h4>Исправление операции</h4>
+          <BalanceFields :key="correction.id" v-model="corrected" :initial="correction" />
+          <div class="actions">
+            <button type="button" class="secondary" @click="correction = null">Отмена</button>
+            <button class="primary" :disabled="busy || !corrected">Сохранить</button>
+          </div>
+        </form>
         <button
           v-if="balance.more"
           class="link"

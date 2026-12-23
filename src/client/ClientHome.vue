@@ -9,8 +9,10 @@ import { formatDay } from '../shared/time.js'
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
 const dashboard = ref(null)
+const cancelling = ref(null)
+const review = ref(null)
 const statusNames = { attended: 'Пришёл', missed: 'Пропустил', excused: 'Отменено' }
-const membershipStates = { active: 'Активен', frozen: 'Заморожен', expired: 'Истёк' }
+const membershipStates = { active: 'Активен', frozen: 'Заморожен', expired: 'Истёк', returned: 'Возвращён и закрыт' }
 
 onMounted(() => submit(async () => { dashboard.value = await state.request('/portal') }))
 
@@ -43,6 +45,28 @@ function moreUpcoming() {
     const result = await state.request('/portal?upcoming_offset=' + dashboard.value.upcoming.length)
     dashboard.value.upcoming.push(...result.upcoming)
     dashboard.value.more_upcoming = result.more_upcoming
+  })
+}
+
+function cancelBooking(id) {
+  submit(async () => {
+    await state.request('/portal/bookings/' + id, { method: 'DELETE' })
+    cancelling.value = null
+    dashboard.value = await state.request('/portal')
+  })
+}
+
+function editReview(item) {
+  review.value = { id: item.id, rating: item.review?.rating ?? 0, comment: item.review?.comment ?? '' }
+}
+
+function saveReview(item) {
+  submit(async () => {
+    const { rating, comment } = review.value
+    item.review = await state.request('/portal/bookings/' + item.id + '/review', {
+      method: 'PUT', body: { rating, comment },
+    })
+    review.value = null
   })
 }
 </script>
@@ -81,10 +105,29 @@ function moreUpcoming() {
         <h2>Ближайшие занятия</h2>
         <p v-if="!dashboard.upcoming.length" class="muted">У вас пока нет предстоящих занятий.</p>
         <ul v-else class="results">
-          <li v-for="item in dashboard.upcoming" :key="item.id" class="result">
-            <CalendarDays :size="18" />
-            <span>{{ item.subject }}<small>{{ item.teacher }}</small></span>
-            <small>{{ day(item.start) }} · {{ time(item.start) }}–{{ time(item.end) }}</small>
+          <li v-for="item in dashboard.upcoming" :key="item.id" class="form client-lesson">
+            <div class="result">
+              <CalendarDays :size="18" />
+              <span>{{ item.subject }}<small>{{ item.teacher }}</small></span>
+              <small>{{ day(item.start) }} · {{ time(item.start) }}–{{ time(item.end) }}</small>
+            </div>
+            <Transition name="fade" mode="out-in">
+              <div v-if="cancelling === item.id" class="actions">
+                <button class="secondary" :disabled="busy" @click="cancelling = null">Оставить запись</button>
+                <button class="danger" :disabled="busy" @click="cancelBooking(item.id)">Подтвердить отмену</button>
+              </div>
+              <div v-else-if="item.can_move || item.can_cancel" class="actions">
+                <RouterLink v-if="item.can_move" class="link" :to="{ path: '/cabinet/book', query: { move: item.id } }">Перенести</RouterLink>
+                <button
+                  v-if="item.can_cancel"
+                  class="link"
+                  :disabled="busy"
+                  @click="cancelling = item.id"
+                >
+                  Отменить запись
+                </button>
+              </div>
+            </Transition>
           </li>
         </ul>
         <button
@@ -108,9 +151,39 @@ function moreUpcoming() {
         <h2>История занятий</h2>
         <p v-if="!dashboard.history.length" class="muted">История занятий пока пуста.</p>
         <ul v-else class="results">
-          <li v-for="item in dashboard.history" :key="item.id" class="result">
-            <span>{{ item.subject }}<small>{{ item.teacher }} · {{ day(item.start) }}</small></span>
-            <small>{{ statusNames[item.status] || 'Ожидает отметки' }}</small>
+          <li v-for="item in dashboard.history" :key="item.id" class="form client-lesson">
+            <div class="result">
+              <span>{{ item.subject }}<small>{{ item.teacher }} · {{ day(item.start) }}</small></span>
+              <small>{{ statusNames[item.status] || 'Ожидает отметки' }}</small>
+            </div>
+            <template v-if="item.status === 'attended'">
+              <form v-if="review?.id === item.id" class="form" @submit.prevent="saveReview(item)">
+                <fieldset class="rating">
+                  <legend>Оценка</legend>
+                  <button
+                    v-for="value in 5"
+                    :key="value"
+                    type="button"
+                    :aria-label="value + ' из 5'"
+                    :aria-pressed="review.rating === value"
+                    :class="{ chosen: review.rating >= value }"
+                    @click="review.rating = value"
+                  >
+                    ★
+                  </button>
+                </fieldset>
+                <label>Комментарий <textarea v-model="review.comment" maxlength="1500" rows="3" /></label>
+                <div class="actions">
+                  <button type="button" class="secondary" @click="review = null">Отмена</button>
+                  <button class="primary" :disabled="busy || !review.rating">Сохранить отзыв</button>
+                </div>
+              </form>
+              <div v-else class="form client-lesson">
+                <small v-if="item.review">Ваша оценка · {{ item.review.rating }} из 5</small>
+                <p v-if="item.review?.comment">{{ item.review.comment }}</p>
+                <button class="link" @click="editReview(item)">{{ item.review ? 'Изменить отзыв' : 'Оставить отзыв' }}</button>
+              </div>
+            </template>
           </li>
         </ul>
         <button
@@ -151,6 +224,18 @@ function moreUpcoming() {
 
 .balance-amount
   font-size 24px
+
+.client-lesson
+  gap 4px
+
+.rating
+  button
+    color var(--muted)
+    padding 5px 8px
+    font-size 20px
+
+    &.chosen
+      color var(--accent)
 
 @media (max-width: 640px)
   .client-summary

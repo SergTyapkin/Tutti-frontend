@@ -29,7 +29,8 @@ onMounted(() => submit(async () => {
           @click="openBooking(state, item, { type: 'series', data })"
         >
           <span>{{ formatDay(item.day) }}, {{ shortTime(item.start) }}</span>
-          <small v-if="item.cancelled">Отменено</small>
+          <small v-if="item.paused">На паузе</small>
+          <small v-else-if="item.cancelled">Отменено</small>
           <small v-else-if="item.day !== item.original_day">Перенос с {{ formatDay(item.original_day) }}</small>
         </button>
       </li>

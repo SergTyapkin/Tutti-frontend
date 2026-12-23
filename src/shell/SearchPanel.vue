@@ -5,6 +5,7 @@ import { useWorkspace } from '../workspace.js'
 import { errorText } from '../shared/api.js'
 import { formatDay, shortTime } from '../shared/time.js'
 import ClientBalance from '../directory/ClientBalance.vue'
+import ClientSeriesPauses from '../directory/ClientSeriesPauses.vue'
 import ShareLink from '../shared/ShareLink.vue'
 import { useSubmission } from '../shared/useSubmission.js'
 
@@ -117,6 +118,7 @@ async function showBooking(result) {
         <p v-if="invitationRequest.error.value" class="alert" role="alert">{{ invitationRequest.error.value }}</p>
       </section>
       <ClientBalance v-if="state.can('balances.read')" :client="client" />
+      <ClientSeriesPauses v-if="state.can('calendar.write')" :client-id="client.id" />
       <button v-if="state.can('clients.write')" class="secondary" @click="state.open('editClient', client)">
         <Pencil /> Изменить клиента
       </button>

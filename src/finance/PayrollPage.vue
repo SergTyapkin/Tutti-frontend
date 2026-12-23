@@ -44,9 +44,9 @@ const invalidTerms = computed(() => terms.value && (
 const validPayment = computed(() => {
   const form = payment.value
   if (!form || !form.paidOn) return false
-  if (form.unrecorded) return true
+  if (form.unrecorded) return form.mayClose
   const amount = parseMoney(form.amount)
-  return amount > 0 && amount <= form.item.remaining
+  return amount > 0 && amount <= form.limit
 })
 
 async function load() {
@@ -134,10 +134,16 @@ function saveTerms() {
   })
 }
 
-function editPayment(item) {
+function editPayment(item, entry = null) {
+  const other = item.payments.filter(payment => payment.id !== entry?.id)
+  const limit = item.amount - other.reduce((sum, payment) => sum + (payment.amount ?? 0), 0)
   payment.value = {
-    item, amount: moneyInput(item.remaining), paidOn: overview.value.today,
-    unrecorded: false, excluded: false, requestId: crypto.randomUUID(),
+    item, entry, limit, mayClose: limit > 0 && other.every(payment => payment.amount !== null),
+    amount: moneyInput(entry ? entry.amount ?? 0 : item.remaining),
+    paidOn: entry?.paid_on ?? overview.value.today,
+    unrecorded: !!entry && entry.amount === null,
+    excluded: entry?.excluded_from_expenses ?? false,
+    requestId: crypto.randomUUID(),
   }
   void nextTick(() => paymentEditor.value?.scrollIntoView({ block: 'nearest' }))
 }
@@ -151,10 +157,12 @@ function pay() {
   const form = payment.value
   if (!validPayment.value) return
   submit(async () => {
-    await state.request('/payroll/installments/' + form.item.id + '/payments', {
-      method: 'POST',
+    const path = '/payroll/installments/' + form.item.id + '/payments'
+    await state.request(form.entry ? path + '/' + form.entry.id : path, {
+      method: form.entry ? 'PUT' : 'POST',
       body: {
-        request_id: form.requestId, amount: form.unrecorded ? null : parseMoney(form.amount),
+        ...(form.entry ? { version: form.entry.version } : { request_id: form.requestId }),
+        amount: form.unrecorded ? null : parseMoney(form.amount),
         paid_on: form.paidOn, excluded_from_expenses: form.excluded,
       },
     })
@@ -191,7 +199,7 @@ function pay() {
           @submit.prevent="pay"
         >
           <h2>{{ payment.item.name }} · {{ parts[payment.item.part] }}</h2>
-          <p>Осталось {{ formatMoney(payment.item.remaining) }}</p>
+          <p>Доступно к учёту {{ formatMoney(payment.limit) }}</p>
           <DeadlinePicker
             mode="date"
             field="Дата выплаты"
@@ -262,6 +270,7 @@ function pay() {
             <p v-for="entry in item.payments" :key="entry.id">
               {{ formatDay(entry.paid_on) }} · {{ entry.amount == null ? 'Отмечено без суммы' : formatMoney(entry.amount) }}
               <span v-if="entry.amount != null && entry.excluded_from_expenses" class="muted"> · не учтено в расходах</span>
+              <button class="link" :disabled="busy" @click="editPayment(item, entry)">Исправить</button>
             </p>
             <button
               v-if="item.remaining"

@@ -42,7 +42,10 @@ function sortState(field) {
   <section v-if="state.can('clients.read')" class="page">
     <header class="page-header">
       <h1>Клиенты</h1>
-      <button v-if="state.can('clients.write')" class="primary" @click="state.open('client')"><Plus /> Клиент</button>
+      <div class="actions">
+        <button class="secondary" @click="state.open('clientGroups')">Группы</button>
+        <button v-if="state.can('clients.write')" class="primary" @click="state.open('client')"><Plus /> Клиент</button>
+      </div>
     </header>
     <label class="filter-field">
       <Search /><input

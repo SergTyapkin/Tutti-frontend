@@ -27,6 +27,11 @@ const expenseActions = { create: 'Добавление', update: 'Изменен
 const date = computed(() => month.value + '-01')
 const total = computed(() => months.value.at(-1))
 const max = computed(() => Math.max(1, ...months.value.flatMap(item => [item.income, item.expenses])))
+function conversion(sales) {
+  if (!sales?.trial_attended) return '—'
+  return new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 })
+    .format(sales.trial_converted / sales.trial_attended)
+}
 const planValid = computed(() => plan.name.trim() && plan.money?.amount
   && Number.isInteger(Number(plan.days)) && Number(plan.days) >= 1 && Number(plan.days) <= 3660)
 
@@ -163,6 +168,27 @@ function timestamp(value) {
           </div>
         </div>
         <div class="finance-heading">
+          <h2>Пробные занятия и продажи</h2>
+        </div>
+        <div class="sales-table">
+          <table>
+            <thead>
+              <tr><th>Месяц</th><th>Записаны</th><th>Пришли</th><th>Оплатили после</th><th>Конверсия</th><th>Первые продажи</th><th>Повторные</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in months" :key="item.month">
+                <th scope="row">{{ formatDay(item.month, { month: 'long', year: 'numeric' }) }}</th>
+                <td>{{ item.sales?.trial_booked ?? 0 }}</td>
+                <td>{{ item.sales?.trial_attended ?? 0 }}</td>
+                <td>{{ item.sales?.trial_converted ?? 0 }}</td>
+                <td>{{ conversion(item.sales) }}</td>
+                <td>{{ item.sales?.first_sales ?? 0 }}</td>
+                <td>{{ item.sales?.repeat_sales ?? 0 }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="finance-heading">
           <h2>Расходы</h2>
           <button class="secondary" :disabled="busy" @click="edit(null)">Добавить расход</button>
         </div>
@@ -236,6 +262,7 @@ function timestamp(value) {
               <span>
                 {{ item.client }} · {{ item.name }}
                 <small>До {{ formatDay(item.expires_on) }} · пропуски {{ item.misses }}</small>
+                <small v-if="item.returned_on">Возвращён и закрыт · {{ formatDay(item.returned_on) }}</small>
               </span>
               <strong>{{ formatMoney(item.amount) }}</strong>
             </li>
@@ -278,6 +305,18 @@ function timestamp(value) {
 </template>
 
 <style lang="stylus" scoped>
+.sales-table
+  overflow auto
+
+  table
+    width 100%
+    border-collapse collapse
+    text-align left
+    font-variant-numeric tabular-nums
+
+  th, td
+    padding 8px
+    border-bottom 1px solid var(--line)
 .finance-page
   max-width 990px
 
