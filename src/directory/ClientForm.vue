@@ -36,7 +36,7 @@ function save() {
   submit(async () => {
     const body = { name: name.value, keywords: keywords.value || null }
     if (!client.active) body.phone = phone.value || null
-    if (state.session.scopes['team.manage'] === 'organization') body.comment = comment.value || null
+    if (state.scope('team.manage') === 'organization') body.comment = comment.value || null
     if (canPrice && priceReady.value) {
       const value = lessonPrice.value.trim()
       if (value && parseMoney(value) === null) throw new Error('Проверьте цену')
@@ -84,7 +84,7 @@ function continueBooking() {
       :readonly="client.active"
     ></label>
     <label>Ключевые слова <input v-model.trim="keywords" maxlength="500"></label>
-    <label v-if="state.session.scopes['team.manage'] === 'organization'">Комментарий для администраторов
+    <label v-if="state.scope('team.manage') === 'organization'">Комментарий для администраторов
       <textarea v-model.trim="comment" rows="3" maxlength="4000" />
     </label>
     <label v-if="canPrice">Стоимость занятия, ₽

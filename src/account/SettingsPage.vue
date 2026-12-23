@@ -67,7 +67,7 @@ function chooseTheme(value) {
       <template v-if="state.can('team.manage')">
         <button class="result" @click="state.navigate('/positions')"><UsersRound /> Должности и доступы <ChevronRight /></button>
       </template>
-      <template v-if="state.session.scopes['team.manage'] === 'organization'">
+      <template v-if="state.scope('team.manage') === 'organization'">
         <button class="result" @click="state.open('capacity')"><ListFilter /> Лимиты занятий <ChevronRight /></button>
         <button class="result" @click="state.open('bookingPolicy')"><CalendarClock /> Самостоятельная запись <ChevronRight /></button>
       </template>

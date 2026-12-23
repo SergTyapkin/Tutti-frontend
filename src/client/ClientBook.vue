@@ -80,9 +80,9 @@ watch([day, filter, mode, refresh, moving], async (_, __, onCleanup) => {
   const parameters = new URLSearchParams({ day: day.value })
   if (filter.value) parameters.set('employee_id', filter.value)
   try {
-    const path = movingId ? '/portal/bookings/' + encodeURIComponent(movingId) + '/move-options' : '/portal/availability'
+    const availabilityPath = movingId ? '/portal/bookings/' + encodeURIComponent(movingId) + '/move-options' : '/portal/availability'
     if (movingId) parameters.delete('employee_id')
-    availability.value = await state.request(path + '?' + parameters, { signal: controller.signal })
+    availability.value = await state.request(availabilityPath + '?' + parameters, { signal: controller.signal })
   } catch (reason) {
     if (!controller.signal.aborted) loadError.value = errorText(reason)
   } finally {
@@ -122,8 +122,8 @@ function save(confirmed = false) {
   if (!canBook.value) return
   submit(async () => {
     try {
-      const path = movingId ? '/portal/bookings/' + encodeURIComponent(movingId) + '/move' : '/portal/bookings'
-      await state.request(path, { method: 'POST', body: {
+      const bookingPath = movingId ? '/portal/bookings/' + encodeURIComponent(movingId) + '/move' : '/portal/bookings'
+      await state.request(bookingPath, { method: 'POST', body: {
         employee_id: selected.value.teacher.id,
         day: day.value,
         start: clockAt(selected.value.start),

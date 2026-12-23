@@ -47,7 +47,7 @@ const options = computed(() => positions.value.map(item => ({
   label: item.name,
   disabled: !item.permissions.every(permission => {
     const levels = { own: 1, reports: 2, organization: 3 }
-    return (levels[state.session.scopes[permission]] || 0) >= levels[item.scopes?.[permission] || 'organization']
+    return (levels[state.scope(permission)] || 0) >= levels[item.scopes?.[permission] || 'organization']
   }),
 })))
 

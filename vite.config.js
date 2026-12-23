@@ -22,8 +22,11 @@ export default defineConfig({
     cssTarget: targets,
   },
   server: {
+    host: '127.0.0.1',
+    port: 8088,
+    strictPort: true,
     proxy: {
-      '/api': process.env.TUTTI_API || 'http://127.0.0.1:8088',
+      '/api': process.env.TUTTI_API || 'http://127.0.0.1:8000',
     },
   },
   test: {

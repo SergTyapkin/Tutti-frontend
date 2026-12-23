@@ -1,6 +1,6 @@
 import { inject, onUnmounted, provide, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, errorText } from './shared/api.js'
+import { api, ApiContractError, errorText } from './shared/api.js'
 import { dayInZone } from './shared/time.js'
 import { useOverlayHistory } from './shared/overlayHistory.js'
 
@@ -54,7 +54,9 @@ export function provideWorkspace() {
     },
     pending: true,
     error: '',
+    contractError: '',
     can: permission => state.session?.permissions?.includes(permission),
+    scope: permission => state.session?.scopes?.[permission],
     employee: id => state.employees.find(person => person.id === id),
     client: id => state.clients.find(person => person.id === id),
     open(type, data = {}) {
@@ -95,8 +97,13 @@ export function provideWorkspace() {
     try {
       return await api(path, options)
     } catch (error) {
-      if (error.status === 401 && !options?.signal?.aborted) {
-        reset()
+      if (!options?.signal?.aborted) {
+        if (error instanceof ApiContractError) {
+          reset()
+          state.contractError = error.message
+        } else if (error.status === 401) {
+          reset()
+        }
       }
       throw error
     }
@@ -104,6 +111,7 @@ export function provideWorkspace() {
 
   async function enter(session, { switched = false, restored = false } = {}) {
     reset()
+    state.contractError = ''
     if (!restored) sessions.postMessage('changed')
     state.session = session
     state.today = dayInZone(session.timezone)

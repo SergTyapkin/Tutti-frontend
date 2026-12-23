@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { ListChecks } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, errorText } from './shared/api.js'
+import { ApiContractError, errorText } from './shared/api.js'
 import { dayInZone } from './shared/time.js'
 import { provideWorkspace } from './workspace.js'
 import LoginPage from './shell/LoginPage.vue'
@@ -33,11 +33,21 @@ watch(() => route.name, name => {
 async function restore() {
   state.pending = true
   try {
-    await state.enter(await api('/session'), { restored: true })
+    await router.isReady()
+    if (route.name === 'invite') {
+      await state.request('/health')
+      state.pending = false
+    } else {
+      await state.enter(await state.request('/session'), { restored: true })
+    }
   } catch (error) {
-    if (error.status !== 401) state.error = errorText(error)
+    if (error.status !== 401 && !(error instanceof ApiContractError)) state.error = errorText(error)
     state.pending = false
   }
+}
+
+function reload() {
+  window.location.reload()
 }
 
 function clearSelection(event) {
@@ -57,7 +67,7 @@ const timer = setInterval(() => {
 }, 60_000)
 
 onMounted(() => {
-  if (window.location.pathname !== '/invite') restore()
+  restore()
   window.addEventListener('keydown', handleShortcut)
 })
 
@@ -68,7 +78,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <RouterView v-if="route.name === 'invite'" />
+  <main v-if="state.contractError" class="loader">
+    <div class="form">
+      <p class="alert" role="alert">{{ state.contractError }}</p>
+      <button class="secondary" @click="reload">Обновить страницу</button>
+    </div>
+  </main>
+  <RouterView v-else-if="route.name === 'invite' && !state.pending" />
   <ClientShell v-else-if="state.session?.kind === 'client'" :key="state.session.client_id" />
   <div
     v-else-if="state.session && !route.meta.client"

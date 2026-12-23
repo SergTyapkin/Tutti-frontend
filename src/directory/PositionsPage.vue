@@ -36,7 +36,8 @@ function addRow() {
 }
 
 onMounted(() => submit(async () => {
-  rows.value = await state.request('/positions')
+  const positions = await state.request('/positions')
+  rows.value = positions.map(item => ({ ...item, scopes: item.scopes ?? {} }))
   if (route.query.create && canEdit) addRow()
 }))
 

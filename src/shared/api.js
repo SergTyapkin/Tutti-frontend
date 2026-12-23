@@ -1,3 +1,12 @@
+const contractHeader = 'X-Tutti-Contract'
+const contractVersion = '2'
+
+export class ApiContractError extends Error {
+  constructor() {
+    super('Версии интерфейса и API Tutti не совпадают. Запустите актуальный бэкенд и обновите страницу.')
+  }
+}
+
 export class ApiError extends Error {
   constructor(status, detail) {
     super(typeof detail === 'string' ? detail : detail.message)
@@ -13,10 +22,16 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     credentials: 'same-origin',
     headers: {
       'X-Tutti': '1',
+      [contractHeader]: contractVersion,
       ...(body && { 'Content-Type': 'application/json' }),
     },
     body: body ? JSON.stringify(body) : undefined,
   })
+
+  const serverContract = response.headers.get(contractHeader)
+  if ((serverContract !== null || response.status < 500) && serverContract !== contractVersion) {
+    throw new ApiContractError()
+  }
 
   if (!response.ok) {
     const data = await response.json().catch(() => null)
@@ -30,5 +45,6 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
 }
 
 export function errorText(error) {
-  return error instanceof ApiError ? error.message : 'Не удалось подключиться к серверу'
+  if (error instanceof ApiError || error instanceof ApiContractError) return error.message
+  return 'Не удалось подключиться к серверу'
 }
