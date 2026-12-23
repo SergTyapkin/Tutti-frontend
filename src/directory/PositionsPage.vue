@@ -16,7 +16,12 @@ const rights = [
   ['calendar.write', 'Записи в календаре'],
   ['tasks.manage', 'Изменение всех задач'],
   ['team.manage', 'Команда и лимиты'],
+  ['balances.read', 'Просмотр балансов'],
+  ['balances.write', 'Пополнения и абонементы'],
+  ['prices.manage', 'Тарифы и стоимость занятий'],
+  ['finance.manage', 'Финансы и расходы'],
 ]
+const clientRights = ['clients.write', 'calendar.write', 'balances.read', 'balances.write', 'prices.manage']
 
 function addRow() {
   rows.value.unshift({ name: '', permissions: [] })
@@ -31,12 +36,16 @@ function toggle(row, permission, enabled) {
   const values = new Set(row.permissions)
   if (enabled) {
     values.add(permission)
-    if (['clients.write', 'calendar.write'].includes(permission)) values.add('clients.read')
+    if (clientRights.includes(permission)) values.add('clients.read')
+    if (['balances.write', 'prices.manage'].includes(permission)) values.add('balances.read')
   } else {
     values.delete(permission)
     if (permission === 'clients.read') {
-      values.delete('clients.write')
-      values.delete('calendar.write')
+      for (const right of clientRights) values.delete(right)
+    }
+    if (permission === 'balances.read') {
+      values.delete('balances.write')
+      values.delete('prices.manage')
     }
   }
   row.permissions = [...values]

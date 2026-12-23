@@ -1,5 +1,5 @@
 <script setup>
-import { CalendarDays, UsersRound, ContactRound, Settings } from '@lucide/vue'
+import { CalendarDays, UsersRound, ContactRound, Settings, ChartNoAxesColumn } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 
 const state = useWorkspace()
@@ -18,6 +18,14 @@ const state = useWorkspace()
       <ContactRound /><span>Клиенты</span>
     </RouterLink>
     <RouterLink to="/team" class="nav-link" title="Команда"><UsersRound /><span>Команда</span></RouterLink>
+    <RouterLink
+      v-if="state.can('finance.manage')"
+      to="/finance"
+      class="nav-link"
+      title="Финансы"
+    >
+      <ChartNoAxesColumn /><span>Финансы</span>
+    </RouterLink>
     <RouterLink to="/settings" class="nav-link settings-link" title="Настройки"><Settings /><span>Настройки</span></RouterLink>
   </nav>
 </template>

@@ -342,11 +342,15 @@ function selected(column, index) {
             :key="item.id"
             class="lesson"
             :data-kind="item.kind"
-            :class="{ short: minutes(item.end) - minutes(item.start) < 50, passed: hasPassed(item) }"
+            :class="{
+              short: minutes(item.end) - minutes(item.start) < 50,
+              passed: hasPassed(item),
+              'attendance-pending': hasPassed(item) && item.attendance_pending,
+            }"
             :style="rangeStyle(item.start, item.end)"
             :disabled="!state.can('calendar.write')"
-            :title="[participantNames(item).join(', '), item.subject].filter(Boolean).join(' · ')"
-            @click="state.open('booking', item)"
+            :title="[participantNames(item).join(', '), item.subject, hasPassed(item) && item.attendance_pending && 'Отметить посещаемость'].filter(Boolean).join(' · ')"
+            @click="state.open('booking', { ...item, finished: hasPassed(item) })"
           >
             <span class="lesson-time">
               <InstrumentMark v-if="item.instrument" :name="item.instrument" />

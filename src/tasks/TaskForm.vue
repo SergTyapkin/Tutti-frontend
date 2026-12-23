@@ -5,6 +5,7 @@ import { useSubmission } from '../shared/useSubmission.js'
 import { ApiError } from '../shared/api.js'
 import { shortTime } from '../shared/time.js'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
+import { openBooking } from '../calendar/openBooking.js'
 
 import DeadlinePicker from './DeadlinePicker.vue'
 
@@ -28,6 +29,10 @@ const form = reactive({
 function setDeadline(date, time) {
   form.due_date = date
   form.due_time = time
+}
+
+function showLesson() {
+  return openBooking(state, { id: original.linked_appointment_id, day: original.linked_day })
 }
 
 function save() {
@@ -82,6 +87,14 @@ function save() {
       />
       <label v-if="original.id" class="inline"><input v-model="form.completed" type="checkbox"> Выполнена</label>
     </fieldset>
+    <button
+      v-if="original.linked_appointment_id && state.can('calendar.write')"
+      type="button"
+      class="link"
+      @click="showLesson"
+    >
+      Открыть занятие
+    </button>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <div class="actions">
       <button type="button" class="secondary" @click="state.close()">Закрыть</button>

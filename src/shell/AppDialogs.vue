@@ -8,6 +8,7 @@ import SeriesDialog from '../calendar/SeriesDialog.vue'
 import TaskForm from '../tasks/TaskForm.vue'
 import CapacityForm from '../directory/CapacityForm.vue'
 import ClientForm from '../directory/ClientForm.vue'
+import ClientTopUp from '../directory/ClientTopUp.vue'
 import EmployeeForm from '../directory/EmployeeForm.vue'
 import AccountPanel from './AccountPanel.vue'
 import SearchPanel from './SearchPanel.vue'
@@ -25,6 +26,7 @@ const dialogs = {
   capacity: ['Лимиты занятий', CapacityForm],
   client: ['Новый клиент', ClientForm],
   editClient: ['Изменить клиента', ClientForm],
+  topUp: ['Пополнить баланс · ' + data.client?.name, ClientTopUp],
   editEmployee: ['Изменить данные', EmployeeForm],
   clientInfo: [data.name, SearchPanel],
   verifyPhone: [data.provider ? 'Привязать мессенджер' : 'Изменить телефон', PhoneDialog],

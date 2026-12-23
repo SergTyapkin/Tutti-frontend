@@ -11,6 +11,7 @@ const router = createRouter({
     { path: '/', name: 'calendar', component: CalendarPage },
     { path: '/clients', name: 'clients', component: () => import('./directory/ClientsPage.vue') },
     { path: '/team', name: 'team', component: () => import('./directory/TeamPage.vue') },
+    { path: '/finance', name: 'finance', component: () => import('./finance/FinancePage.vue') },
     { path: '/tasks', redirect: '/' },
     { path: '/invite', name: 'invite', component: () => import('./account/InvitePage.vue') },
     { path: '/settings', name: 'settings', component: () => import('./account/SettingsPage.vue') },

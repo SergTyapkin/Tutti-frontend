@@ -1,7 +1,8 @@
 export class ApiError extends Error {
-  constructor(status, message) {
-    super(message)
+  constructor(status, detail) {
+    super(typeof detail === 'string' ? detail : detail.message)
     this.status = status
+    this.detail = detail
   }
 }
 

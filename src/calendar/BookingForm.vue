@@ -8,6 +8,8 @@ import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import InstrumentMark from './InstrumentMark.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import RecurrenceFields from './RecurrenceFields.vue'
+import AttendancePanel from './AttendancePanel.vue'
+import { moneyInput, parseMoney } from '../shared/money.js'
 import { MAX_OCCURRENCES, MAX_SERIES_DAYS, recurrenceDates, weekday } from './recurrence.js'
 
 const state = useWorkspace()
@@ -36,6 +38,15 @@ const form = reactive({
 const teacher = computed(() => state.employee(form.employee_id))
 const instruments = computed(() => (teacher.value?.instruments || []).map(label => ({ label, value: label })))
 const isLesson = computed(() => form.kind === 'lesson')
+const finishedLesson = original.kind === 'lesson' && original.finished
+const priceText = reactive(Object.fromEntries(
+  Object.entries(original.prices || {}).map(([id, value]) => [id, moneyInput(value)]),
+))
+const canPrice = computed(() => state.can('prices.manage'))
+const invalidPrice = computed(() => canPrice.value && form.client_ids.some(id =>
+  priceText[id]?.trim() && parseMoney(priceText[id]) === null,
+))
+const insufficient = ref(null)
 const defaultTitle = computed(() => {
   if (isLesson.value && form.instrument) return form.instrument
   return kinds.find(item => item.value === form.kind).label
@@ -53,6 +64,7 @@ const recurrence = ref({
   weekdays: [...(original.recurrence?.weekdays ?? [weekday(form.day)])],
   last_day: original.recurrence?.last_day ?? '',
 })
+watch([form, priceText, recurrence, repeating], () => { insufficient.value = null }, { deep: true })
 const seriesCount = ref(original.seriesCount ?? 4)
 const seriesEndField = ref(original.seriesEndField ?? 'count')
 const dates = computed(() => recurrenceDates(form.day, recurrence.value))
@@ -120,8 +132,8 @@ function setSeriesLastDay(day) {
 
 watch(dates, updateSeriesEnd, { immediate: true })
 
-function save() {
-  if (seriesError.value) return
+function save(confirmInsufficient = false) {
+  if (seriesError.value || invalidPrice.value) return
 
   submit(async () => {
     const body = {
@@ -135,14 +147,26 @@ function save() {
       client_ids: isLesson.value ? form.client_ids : [],
       capacity: isLesson.value && form.capacity !== '' ? Number(form.capacity) : null,
     }
-    if (creatingSeries.value) {
-      await state.request('/appointment-series', {
-        method: 'POST', body: { booking: body, recurrence: recurrence.value },
-      })
-    } else {
-      const path = original.id ? '/appointments/' + original.id : '/appointments'
-      if (original.id) body.version = original.version
-      await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
+    if (isLesson.value && canPrice.value) {
+      body.prices = Object.fromEntries(form.client_ids.filter(id => priceText[id]?.trim()).map(
+        id => [id, parseMoney(priceText[id])],
+      ))
+    }
+    if (confirmInsufficient) body.confirm_insufficient = true
+    try {
+      if (creatingSeries.value) {
+        await state.request('/appointment-series', {
+          method: 'POST', body: { booking: body, recurrence: recurrence.value },
+        })
+      } else {
+        const path = original.id ? '/appointments/' + original.id : '/appointments'
+        if (original.id) body.version = original.version
+        await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
+      }
+    } catch (reason) {
+      if (reason.detail?.code !== 'insufficient_balance') throw reason
+      insufficient.value = reason.detail.clients
+      return
     }
     await finish()
   })
@@ -185,16 +209,18 @@ function createClient() {
 </script>
 
 <template>
-  <form class="form booking-form" @submit.prevent="save">
+  <form class="form booking-form" @submit.prevent="save()">
     <header class="booking-header">
       <h2 id="modal-heading">
         {{ original.id ? 'Изменить запись' : 'Новая запись' }} —
         <ChoiceMenu
+          v-if="!finishedLesson"
           v-model="form.kind"
           label="Тип записи"
           :options="kinds"
           compact
         />
+        <template v-else>Занятие</template>
       </h2>
       <button
         type="button"
@@ -205,178 +231,213 @@ function createClient() {
         <X />
       </button>
     </header>
-    <div v-if="original.series_id" class="field">
-      <p class="muted">
-        Изменения касаются этого занятия.
-        <template v-if="original.original_day !== form.day">
-          Исходная дата — {{ formatDay(original.original_day) }}.
-        </template>
-      </p>
-      <button type="button" class="link" @click="state.open('series', { id: original.series_id })">
-        Посмотреть всю серию
-      </button>
-    </div>
-
-    <div v-if="!original.fromGrid" class="field">
-      Педагог
-      <ChoiceMenu v-model="form.employee_id" label="Педагог" :options="teachers" />
-      <p v-if="!teachers.length" class="muted">Нет сотрудников, ведущих приём</p>
-    </div>
-    <div class="fields" :class="{ 'date-fields': !original.fromGrid }">
-      <div v-if="!original.fromGrid" class="field booking-picker">
-        Дата
-        <DeadlinePicker
-          mode="date"
-          field="Дата"
-          :date="form.day"
-          @save="form.day = $event"
-        />
-      </div>
-      <div class="field booking-picker">
-        Начало
-        <DeadlinePicker
-          mode="time"
-          field="Начало"
-          :time="form.start"
-          @save="(_, time) => form.start = time"
-        />
-      </div>
-      <div class="field booking-picker">
-        Конец
-        <DeadlinePicker
-          mode="time"
-          field="Конец"
-          :time="form.end"
-          @save="(_, time) => form.end = time"
-        />
-      </div>
-    </div>
-
-    <fieldset v-if="isLesson && instruments.length" class="instrument-field">
-      <legend>Предмет</legend>
-      <div class="instrument-options">
-        <label v-for="item in instruments" :key="item.value" class="instrument-option">
-          <input
-            v-model="form.instrument"
-            type="radio"
-            name="instrument"
-            :value="item.value"
-          >
-          <InstrumentMark :name="item.label" icon-only aria-hidden="true" />
-          <span>{{ item.label }}</span>
-        </label>
-      </div>
-    </fieldset>
-    <label v-if="!isLesson">Название
-      <input v-model="form.subject" maxlength="120" :placeholder="defaultTitle">
-    </label>
-    <fieldset v-if="isLesson" class="participants">
-      <legend>Клиенты · {{ form.client_ids.length }} из {{ effective }}</legend>
-      <input
-        v-model="search"
-        type="search"
-        placeholder="Найти клиента"
-        aria-label="Найти клиента"
-      >
-      <div class="participant-list">
-        <label v-for="person in filtered" :key="person.id">
-          <input
-            v-model="form.client_ids"
-            type="checkbox"
-            :value="person.id"
-            :disabled="form.client_ids.length >= effective && !form.client_ids.includes(person.id)"
-          >
-          {{ person.name }}
-        </label>
-        <p v-if="!filtered.length" class="muted">Клиентов не найдено</p>
-      </div>
+    <template v-if="finishedLesson">
+      <p>{{ original.subject }} · {{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
       <button
-        v-if="state.can('clients.write')"
+        v-if="original.series_id"
         type="button"
         class="link"
-        :disabled="form.client_ids.length >= effective"
-        @click="createClient"
+        @click="state.open('series', { id: original.series_id })"
       >
-        <Plus :size="16" /> Создать клиента
+        Посмотреть всю серию
       </button>
-    </fieldset>
-
-    <section v-if="isLesson" class="advanced">
-      <button type="button" :aria-expanded="advanced" @click="advanced = !advanced">
-        Дополнительно <ChevronDown :size="16" />
-      </button>
-      <Transition name="fade">
-        <div v-if="advanced" class="form">
-          <label>Название занятия
-            <input v-model="form.subject" maxlength="120" :placeholder="defaultTitle">
-          </label>
-          <div class="capacity-field">
-            <label>Лимит на это занятие
-              <input
-                v-model="form.capacity"
-                type="number"
-                min="1"
-                step="1"
-                max="2147483647"
-                :placeholder="'По умолчанию · ' + inherited"
-              >
-            </label>
-            <button
-              type="button"
-              class="secondary"
-              :aria-pressed="form.capacity === 1"
-              @click="form.capacity = form.capacity === 1 ? '' : 1"
-            >
-              <UserRound :size="16" /> Индивидуальное
-            </button>
-          </div>
-          <template v-if="!original.id">
-            <label class="inline"><input v-model="repeating" type="checkbox"> Повторять занятие</label>
-            <Transition name="fade">
-              <RecurrenceFields
-                v-if="repeating"
-                v-model="recurrence"
-                :count="seriesCount"
-                :error="seriesError"
-                :first-day="form.day"
-                :max-day="maxSeriesDay"
-                @count="setSeriesCount"
-                @last-day="setSeriesLastDay"
-              />
-            </Transition>
+      <AttendancePanel :booking="original" />
+    </template>
+    <template v-else>
+      <div v-if="original.series_id" class="field">
+        <p class="muted">
+          Изменения касаются этого занятия.
+          <template v-if="original.original_day !== form.day">
+            Исходная дата — {{ formatDay(original.original_day) }}.
           </template>
+        </p>
+        <button type="button" class="link" @click="state.open('series', { id: original.series_id })">
+          Посмотреть всю серию
+        </button>
+      </div>
+
+      <div v-if="!original.fromGrid" class="field">
+        Педагог
+        <ChoiceMenu v-model="form.employee_id" label="Педагог" :options="teachers" />
+        <p v-if="!teachers.length" class="muted">Нет сотрудников, ведущих приём</p>
+      </div>
+      <div class="fields" :class="{ 'date-fields': !original.fromGrid }">
+        <div v-if="!original.fromGrid" class="field booking-picker">
+          Дата
+          <DeadlinePicker
+            mode="date"
+            field="Дата"
+            :date="form.day"
+            @save="form.day = $event"
+          />
         </div>
-      </Transition>
-    </section>
-    <p v-if="isLesson && form.client_ids.length > effective" role="alert" class="alert">Участников больше лимита. Измените лимит или состав занятия.</p>
-    <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <div v-if="confirmCancel" class="actions">
-      {{ original.series_id ? 'Отменить только это занятие?' : 'Отменить запись?' }}
-      <button type="button" class="secondary" @click="confirmCancel = false">Нет</button>
-      <button
-        type="button"
-        class="danger"
-        :disabled="busy"
-        @click="remove"
-      >
-        Да, отменить
-      </button>
-    </div>
-    <div v-else class="actions">
-      <button
-        v-if="original.id"
-        type="button"
-        class="icon delete"
-        title="Отменить запись"
-        aria-label="Отменить запись"
-        @click="confirmCancel = true"
-      >
-        <Trash2 />
-      </button>
-      <button type="button" class="secondary" @click="close">{{ original.returnTo ? 'Назад' : 'Закрыть' }}</button>
-      <button class="primary" :disabled="busy || !teacher || invalidLesson || !!seriesError">
-        {{ original.id ? 'Сохранить' : creatingSeries ? 'Создать серию' : isLesson ? 'Записать' : 'Добавить' }}
-      </button>
-    </div>
+        <div class="field booking-picker">
+          Начало
+          <DeadlinePicker
+            mode="time"
+            field="Начало"
+            :time="form.start"
+            @save="(_, time) => form.start = time"
+          />
+        </div>
+        <div class="field booking-picker">
+          Конец
+          <DeadlinePicker
+            mode="time"
+            field="Конец"
+            :time="form.end"
+            @save="(_, time) => form.end = time"
+          />
+        </div>
+      </div>
+
+      <fieldset v-if="isLesson && instruments.length" class="instrument-field">
+        <legend>Предмет</legend>
+        <div class="instrument-options">
+          <label v-for="item in instruments" :key="item.value" class="instrument-option">
+            <input
+              v-model="form.instrument"
+              type="radio"
+              name="instrument"
+              :value="item.value"
+            >
+            <InstrumentMark :name="item.label" icon-only aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </label>
+        </div>
+      </fieldset>
+      <label v-if="!isLesson">Название
+        <input v-model="form.subject" maxlength="120" :placeholder="defaultTitle">
+      </label>
+      <fieldset v-if="isLesson" class="participants">
+        <legend>Клиенты · {{ form.client_ids.length }} из {{ effective }}</legend>
+        <input
+          v-model="search"
+          type="search"
+          placeholder="Найти клиента"
+          aria-label="Найти клиента"
+        >
+        <div class="participant-list">
+          <label v-for="person in filtered" :key="person.id">
+            <input
+              v-model="form.client_ids"
+              type="checkbox"
+              :value="person.id"
+              :disabled="form.client_ids.length >= effective && !form.client_ids.includes(person.id)"
+            >
+            {{ person.name }}
+          </label>
+          <p v-if="!filtered.length" class="muted">Клиентов не найдено</p>
+        </div>
+        <button
+          v-if="state.can('clients.write')"
+          type="button"
+          class="link"
+          :disabled="form.client_ids.length >= effective"
+          @click="createClient"
+        >
+          <Plus :size="16" /> Создать клиента
+        </button>
+      </fieldset>
+
+      <section v-if="isLesson" class="advanced">
+        <button type="button" :aria-expanded="advanced" @click="advanced = !advanced">
+          Дополнительно <ChevronDown :size="16" />
+        </button>
+        <Transition name="fade">
+          <div v-if="advanced" class="form">
+            <label>Название занятия
+              <input v-model="form.subject" maxlength="120" :placeholder="defaultTitle">
+            </label>
+            <div class="capacity-field">
+              <label>Лимит на это занятие
+                <input
+                  v-model="form.capacity"
+                  type="number"
+                  min="1"
+                  step="1"
+                  max="2147483647"
+                  :placeholder="'По умолчанию · ' + inherited"
+                >
+              </label>
+              <button
+                type="button"
+                class="secondary"
+                :aria-pressed="form.capacity === 1"
+                @click="form.capacity = form.capacity === 1 ? '' : 1"
+              >
+                <UserRound :size="16" /> Индивидуальное
+              </button>
+            </div>
+            <template v-if="canPrice && form.client_ids.length">
+              <label v-for="id in form.client_ids" :key="id">
+                Стоимость занятия · {{ state.client(id)?.name }}
+                <input v-model="priceText[id]" inputmode="decimal" placeholder="По тарифу клиента">
+              </label>
+              <p v-if="invalidPrice" class="alert" role="alert">Проверьте стоимость занятия.</p>
+            </template>
+            <template v-if="!original.id">
+              <label class="inline"><input v-model="repeating" type="checkbox"> Повторять занятие</label>
+              <Transition name="fade">
+                <RecurrenceFields
+                  v-if="repeating"
+                  v-model="recurrence"
+                  :count="seriesCount"
+                  :error="seriesError"
+                  :first-day="form.day"
+                  :max-day="maxSeriesDay"
+                  @count="setSeriesCount"
+                  @last-day="setSeriesLastDay"
+                />
+              </Transition>
+            </template>
+          </div>
+        </Transition>
+      </section>
+      <p v-if="isLesson && form.client_ids.length > effective" role="alert" class="alert">Участников больше лимита. Измените лимит или состав занятия.</p>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
+      <section v-if="insufficient" class="form alert" role="alert">
+        <p>Не хватает средств на балансе. {{ insufficient.join(', ') }}.</p>
+        <div class="actions">
+          <button type="button" class="secondary" @click="insufficient = null">Продолжить редактирование</button>
+          <button
+            type="button"
+            class="primary"
+            :disabled="busy"
+            @click="save(true)"
+          >
+            {{ creatingSeries ? 'Всё равно создать серию' : 'Всё равно создать запись' }}
+          </button>
+        </div>
+      </section>
+      <div v-else-if="confirmCancel" class="actions">
+        {{ original.series_id ? 'Отменить только это занятие?' : 'Отменить запись?' }}
+        <button type="button" class="secondary" @click="confirmCancel = false">Нет</button>
+        <button
+          type="button"
+          class="danger"
+          :disabled="busy"
+          @click="remove"
+        >
+          Да, отменить
+        </button>
+      </div>
+      <div v-else class="actions">
+        <button
+          v-if="original.id"
+          type="button"
+          class="icon delete"
+          title="Отменить запись"
+          aria-label="Отменить запись"
+          @click="confirmCancel = true"
+        >
+          <Trash2 />
+        </button>
+        <button type="button" class="secondary" @click="close">{{ original.returnTo ? 'Назад' : 'Закрыть' }}</button>
+        <button class="primary" :disabled="busy || !teacher || invalidLesson || !!seriesError || invalidPrice">
+          {{ original.id ? 'Сохранить' : creatingSeries ? 'Создать серию' : isLesson ? 'Записать' : 'Добавить' }}
+        </button>
+      </div>
+    </template>
   </form>
 </template>

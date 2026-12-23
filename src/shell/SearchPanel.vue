@@ -4,6 +4,7 @@ import { ChevronRight, CalendarDays, Pencil } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { errorText } from '../shared/api.js'
 import { formatDay, shortTime } from '../shared/time.js'
+import ClientBalance from '../directory/ClientBalance.vue'
 
 const state = useWorkspace()
 const client = state.modal.type === 'clientInfo' ? state.modal.data : null
@@ -23,6 +24,7 @@ const results = computed(() => {
   if (state.can('clients.read')) commands.push({ name: 'Клиенты', action: () => state.navigate('/clients') })
   if (state.can('clients.write')) commands.push({ name: 'Создать клиента', action: () => state.open('client') })
   if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
+  if (state.can('finance.manage')) commands.push({ name: 'Финансы', action: () => state.navigate('/finance') })
   if (state.can('team.manage')) {
     commands.push(
       { name: 'Должности и доступы', action: () => state.navigate('/positions') },
@@ -94,6 +96,7 @@ async function showBooking(result) {
           <dt>Комментарий для администраторов</dt><dd class="client-comment">{{ client.comment }}</dd>
         </template>
       </dl>
+      <ClientBalance v-if="state.can('balances.read')" :client="client" />
       <button v-if="state.can('clients.write')" class="secondary" @click="state.open('editClient', client)">
         <Pencil /> Изменить клиента
       </button>
