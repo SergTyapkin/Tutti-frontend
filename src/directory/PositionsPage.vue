@@ -20,6 +20,7 @@ const rights = [
   ['balances.write', 'Пополнения и абонементы'],
   ['prices.manage', 'Тарифы и стоимость занятий'],
   ['finance.manage', 'Финансы и расходы'],
+  ['payroll.manage', 'Зарплаты и уведомления о выплатах'],
 ]
 const clientRights = ['clients.write', 'calendar.write', 'balances.read', 'balances.write', 'prices.manage']
 

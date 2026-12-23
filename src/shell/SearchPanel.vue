@@ -36,6 +36,7 @@ const results = computed(() => {
   if (state.can('clients.write')) commands.push({ name: 'Создать клиента', action: () => state.open('client') })
   if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
   if (state.can('finance.manage')) commands.push({ name: 'Финансы', action: () => state.navigate('/finance') })
+  if (state.can('payroll.manage')) commands.push({ name: 'Зарплаты', action: () => state.navigate('/payroll') })
   if (state.can('team.manage')) {
     commands.push(
       { name: 'Должности и доступы', action: () => state.navigate('/positions') },

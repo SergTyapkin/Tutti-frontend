@@ -13,6 +13,7 @@ const month = ref(state.today.slice(0, 7))
 const tab = ref('overview')
 const months = ref([])
 const expenses = ref([])
+const payrollTotal = ref(0)
 const entries = ref([])
 const expenseHistory = ref([])
 const membershipHistory = ref([])
@@ -34,6 +35,7 @@ async function loadOverview() {
   const result = await state.request('/finance?month=' + date.value)
   months.value = result.months
   expenses.value = result.expenses
+  payrollTotal.value = result.payroll_total
 }
 
 async function loadHistory(append = false) {
@@ -177,19 +179,22 @@ function timestamp(value) {
         </form>
         <ul class="results">
           <li v-for="item in expenses" :key="item.id" class="result finance-item">
-            <span>{{ item.title }}<small>{{ item.recurring ? 'Регулярный' : 'Разовый' }} · {{ item.paid ? 'Учтён' : 'Запланирован' }}</small></span>
+            <span>
+              {{ item.title }}<small>{{ item.source === 'payroll' ? 'Выплата зарплаты' : item.recurring ? 'Регулярный' : 'Разовый' }} · {{ item.paid ? 'Учтён' : 'Запланирован' }}</small>
+            </span>
             <strong>{{ formatMoney(item.amount) }}</strong>
             <template v-if="deleting === item.id">
               <button class="link" @click="deleting = null">Отмена</button>
               <button class="link" :disabled="busy" @click="removeExpense(item)">Да, удалить</button>
             </template>
-            <template v-else>
+            <template v-else-if="item.source !== 'payroll'">
               <button class="link" :disabled="busy" @click="edit(item)">Изменить</button>
               <button class="link" :disabled="busy" @click="deleting = item.id">Удалить</button>
             </template>
           </li>
         </ul>
-        <p v-if="!expenses.length && !busy" class="muted">Расходов за месяц нет.</p>
+        <p v-if="payrollTotal && !state.can('payroll.manage')" class="muted">Выплаты зарплат · {{ formatMoney(payrollTotal) }}</p>
+        <p v-if="!expenses.length && !payrollTotal && !busy" class="muted">Расходов за месяц нет.</p>
       </template>
       <template v-else-if="tab === 'history'">
         <ul class="results">

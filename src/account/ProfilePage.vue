@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { Check, Pencil, ShieldCheck } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
+import NotificationSettings from './NotificationSettings.vue'
 
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
@@ -134,6 +135,7 @@ function disconnect(provider) {
           <span v-else class="muted">Бот не настроен</span>
         </div>
       </section>
+      <NotificationSettings />
       <form class="form" @submit.prevent="updatePassword">
         <h2>Безопасность</h2>
         <button
