@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { CircleCheck, ChevronLeft, ChevronRight, Plus, Repeat2, UserRound } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
-import { changeDay, clockAt, formatDay, hourRange, minutes, shortTime } from '../shared/time.js'
+import { changeDay, formatDay, minutes, shortTime } from '../shared/time.js'
 import PersonAvatar from '../shared/PersonAvatar.vue'
 import InstrumentMark from './InstrumentMark.vue'
 import { instrumentKey, uniqueInstruments } from './instruments.js'
@@ -29,9 +29,9 @@ refreshClock()
 const clockTimer = setInterval(refreshClock, 60_000)
 onBeforeUnmount(() => clearInterval(clockTimer))
 const nowPosition = computed(() => {
-  const hour = minutes(localClock.value) / 60
-  return state.day === state.today && hour >= firstHour && hour < lastHour
-    ? 'calc(' + (hour - firstHour) + ' * var(--hour))'
+  const minute = minutes(localClock.value)
+  return state.day === state.today && minute >= firstMinute.value && minute < lastMinute.value
+    ? heightFor(minute - firstMinute.value)
     : null
 })
 function hasPassed(item) {
@@ -61,9 +61,21 @@ const columns = computed(() => {
 })
 const appointments = computed(() => state.calendar?.appointments || [])
 const datedTasks = computed(() => state.tasks.filter(task => task.due_date === state.day && !task.completed))
-const firstHour = 8
-const lastHour = 23
-const hours = Array.from({ length: lastHour - firstHour }, (_, index) => index + firstHour)
+const workingPeriods = computed(() => allColumns.value
+  .filter(column => !column.on_leave)
+  .flatMap(periodsFor),
+)
+const firstMinute = computed(() => Math.min(...workingPeriods.value.map(period => minutes(period.opens))))
+const lastMinute = computed(() => Math.max(...workingPeriods.value.map(period => minutes(period.closes))))
+const slots = computed(() => {
+  const result = []
+  for (let start = firstMinute.value; start < lastMinute.value;) {
+    const end = Math.min((Math.floor(start / 60) + 1) * 60, lastMinute.value)
+    result.push({ start, end })
+    start = end
+  }
+  return result
+})
 const dayLabel = computed(() => formatDay(state.day, { weekday: 'long' }))
 const timeZoneLabel = computed(() => {
   const formatter = new Intl.DateTimeFormat('ru-RU', {
@@ -82,7 +94,7 @@ const markers = computed(() => {
   for (const task of datedTasks.value) {
     if (!grouped.has(task.assignee_id) && allColumns.value.some(column => column.employee_id === task.assignee_id)) continue
     const lane = grouped.get(task.assignee_id) || grouped.get(lanes[0])
-    const offset = task.due_time ? minutes(task.due_time) / 60 - firstHour : 0
+    const offset = task.due_time ? (minutes(task.due_time) - firstMinute.value) / 60 : 0
     const overlap = lane.filter(item => Math.abs(item.offset - offset) < 0.25).length
     lane.push({ task, offset, overlap })
   }
@@ -144,58 +156,65 @@ function openTeacher(event, employeeId) {
 }
 
 function rangeStyle(start, end) {
-  const starts = Math.max(firstHour, minutes(start) / 60)
-  const ends = Math.min(lastHour, minutes(end) / 60)
-  const offset = starts - firstHour
-  const duration = ends - starts
+  const starts = Math.max(firstMinute.value, minutes(start))
+  const ends = Math.min(lastMinute.value, minutes(end))
   return {
-    top: 'calc(' + offset + ' * var(--hour) + 3px)',
-    height: 'max(18px, calc(' + duration + ' * var(--hour) - 6px))',
+    top: `calc(${heightFor(starts - firstMinute.value)} + 3px)`,
+    height: `max(18px, calc(${heightFor(ends - starts)} - 6px))`,
   }
+}
+
+function heightFor(duration) {
+  return `calc(${duration / 60} * var(--hour))`
+}
+
+function clock(minute) {
+  return [Math.floor(minute / 60), minute % 60].map(value => String(value).padStart(2, '0')).join(':')
 }
 
 function bookingsFor(employeeId) {
   return appointments.value.filter(item => item.employee_id === employeeId
-    && minutes(item.start) < lastHour * 60 && minutes(item.end) > firstHour * 60)
+    && minutes(item.start) < lastMinute.value && minutes(item.end) > firstMinute.value)
 }
 
-function openHour(column, hour) {
+function periodsFor(column) {
+  return column.periods ?? (column.opens ? [column] : [])
+}
+
+function openSlotFor(column, slot) {
   if (column.on_leave) return false
-  const periods = column.periods ?? (column.opens ? [column] : [])
-  let end = hour * 60
-  for (const period of periods) {
+  let end = slot.start
+  for (const period of periodsFor(column)) {
     if (minutes(period.opens) > end) break
     end = Math.max(end, minutes(period.closes))
-    if (end >= (hour + 1) * 60) return true
+    if (end >= slot.end) return true
   }
   return false
 }
 
-function begin(event, column, hour) {
-  if (event.button !== 0 || !openHour(column, hour)) return
+function begin(event, column, index) {
+  if (event.button !== 0 || !openSlotFor(column, slots.value[index])) return
   const button = event.currentTarget
   button.setPointerCapture(event.pointerId)
   selection.value = {
     employeeId: column.employee_id,
-    origin: event.clientY,
-    height: button.offsetHeight,
-    first: hour,
-    last: hour,
+    first: index,
+    last: index,
   }
 }
 
 function drag(event, column) {
   const range = selection.value
   if (!range) return
-  const offset = Math.round((event.clientY - range.origin) / range.height)
-  const hour = range.first + offset
-  const first = Math.min(range.first, hour)
-  const last = Math.max(range.first, hour)
-  if (first < firstHour || last >= lastHour) return
-  for (let item = first; item <= last; item++) {
-    if (!openHour(column, item)) return
-  }
-  range.last = hour
+  const lane = event.currentTarget.parentElement
+  const box = lane.getBoundingClientRect()
+  const span = lastMinute.value - firstMinute.value
+  const minute = firstMinute.value + (event.clientY - box.top) / box.height * span
+  const index = slots.value.findIndex(slot => minute >= slot.start && minute < slot.end)
+  if (index < 0) return
+  const first = Math.min(range.first, index)
+  const last = Math.max(range.first, index)
+  if (slots.value.slice(first, last + 1).every(slot => openSlotFor(column, slot))) range.last = index
 }
 
 function finish() {
@@ -206,20 +225,20 @@ function finish() {
 }
 
 function openSlot(employeeId, first, last = first) {
-  const interval = hourRange(first, last)
-  if (state.can('calendar.write')) {
-    state.open('booking', { employee_id: employeeId, day: state.day, ...interval, fromGrid: true })
-  }
+  if (!state.can('calendar.write')) return
+  const start = clock(slots.value[Math.min(first, last)].start)
+  const end = clock(slots.value[Math.max(first, last)].end)
+  state.open('booking', { employee_id: employeeId, day: state.day, start, end, fromGrid: true })
 }
 
 function participantNames(item) {
   return item.client_ids.map(id => state.client(id)?.name).filter(Boolean)
 }
 
-function selected(column, hour) {
+function selected(column, index) {
   const range = selection.value
   return range?.employeeId === column.employee_id &&
-    hour >= Math.min(range.first, range.last) && hour <= Math.max(range.first, range.last)
+    index >= Math.min(range.first, range.last) && index <= Math.max(range.first, range.last)
 }
 </script>
 
@@ -288,29 +307,32 @@ function selected(column, hour) {
           </button>
         </div>
 
-        <div class="time-axis">
+        <div v-if="slots.length" class="time-axis">
           <span v-if="nowPosition" class="now-clock" :style="{ top: nowPosition }">{{ localClock }}</span>
-          <div v-for="hour in hours" :key="hour">{{ clockAt(hour) }}</div>
-          <span class="time-axis-end">{{ clockAt(lastHour) }}</span>
+          <div v-for="slot in slots" :key="slot.start" :style="{ height: heightFor(slot.end - slot.start) }">
+            <span>{{ clock(slot.start) }}</span>
+          </div>
+          <span class="time-axis-end">{{ clock(lastMinute) }}</span>
         </div>
         <div
-          v-for="(column, index) in columns"
+          v-for="(column, index) in slots.length ? columns : []"
           :key="column.employee_id"
           class="lane"
           :data-color="index % 4"
         >
           <button
-            v-for="hour in hours"
-            :key="hour"
+            v-for="(slot, slotIndex) in slots"
+            :key="slot.start"
             class="hour"
-            :aria-label="state.employee(column.employee_id).name + ', ' + clockAt(hour)"
-            :disabled="!openHour(column, hour) || !state.can('calendar.write')"
-            :class="{ selected: selected(column, hour), closed: !openHour(column, hour) }"
-            @pointerdown="begin($event, column, hour)"
+            :style="{ height: heightFor(slot.end - slot.start) }"
+            :aria-label="state.employee(column.employee_id).name + ', ' + clock(slot.start)"
+            :disabled="!openSlotFor(column, slot) || !state.can('calendar.write')"
+            :class="{ selected: selected(column, slotIndex), closed: !openSlotFor(column, slot) }"
+            @pointerdown="begin($event, column, slotIndex)"
             @pointermove="drag($event, column)"
             @pointerup="finish"
             @pointercancel="selection = null"
-            @click="$event.detail === 0 && openSlot(column.employee_id, hour)"
+            @click="$event.detail === 0 && openSlot(column.employee_id, slotIndex)"
           >
             <Plus :size="17" />
           </button>
@@ -357,6 +379,7 @@ function selected(column, hour) {
             <CircleCheck :size="19" />
           </button>
         </div>
+        <p v-if="!slots.length" class="empty calendar-empty">В этот день педагоги не работают</p>
       </div>
     </div>
     <p v-else-if="!state.error" class="empty">{{ state.pending ? 'Загрузка календаря…' : 'Нет сотрудников, ведущих приём' }}</p>

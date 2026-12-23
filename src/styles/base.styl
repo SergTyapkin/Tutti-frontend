@@ -253,10 +253,15 @@ small
   min-height 40px
   margin 0
   padding 8px 10px
-  border 1px solid var(--field-edge)
-  border-radius 8px
+  border-bottom 2px solid var(--field-edge)
+  border-radius 0
   color inherit
   font-size inherit
+
+  &:hover:not(:disabled), &:focus-visible
+    outline none
+    border-bottom-color var(--field-highlight)
+    text-decoration none
 
 .clock-only .time-options
   position static

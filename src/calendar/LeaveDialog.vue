@@ -42,6 +42,7 @@ function save() {
       throw reason
     }
     review.value = null
+    form.value = { first_day: '', last_day: '' }
     await loadPeriods()
     await state.load()
   })
@@ -94,10 +95,11 @@ function visit(item) {
       <DateRangePicker
         v-model="form"
         :today="state.today"
+        :periods="periods"
         :disabled="busy"
         @update:model-value="review = null"
       />
-      <button class="secondary" :disabled="!valid || busy">Проверить записи</button>
+      <button class="secondary" :disabled="!valid || busy">Проверить наличие занятий</button>
     </form>
 
     <Transition name="fade">
@@ -126,7 +128,7 @@ function visit(item) {
             :disabled="busy || !valid"
             @click="save"
           >
-            Сохранить отпуск
+            Добавить отпуск
           </button>
         </template>
       </section>

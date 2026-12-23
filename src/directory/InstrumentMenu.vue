@@ -21,12 +21,12 @@ function toggle(name) {
 }
 
 function add() {
-  const entries = text.value.split(',').map(name => name.trim()).filter(Boolean)
-  if (!entries.length || entries.some(name => name.length > 120)) return
-  const available = uniqueInstruments([...names.value, ...entries])
-  const chosen = new Set([...keys.value, ...entries.map(instrumentKey)])
-  selected.value = available.filter(name => chosen.has(instrumentKey(name)))
-  custom.value = uniqueInstruments([...custom.value, ...entries])
+  const entry = text.value.trim()
+  if (!entry || entry.length > 120) return
+
+  const name = names.value.find(item => instrumentKey(item) === instrumentKey(entry)) ?? entry
+  selected.value = uniqueInstruments([...selected.value, name])
+  custom.value = uniqueInstruments([...custom.value, name])
   text.value = ''
 }
 
@@ -68,13 +68,14 @@ function position(event) {
       <div class="add-instrument">
         <input
           v-model="text"
-          aria-label="Новые предметы"
-          placeholder="Новые предметы через запятую"
+          aria-label="Новый предмет"
+          placeholder="Новый предмет"
+          maxlength="120"
           @keydown.enter.prevent="add"
         >
         <button
           type="button"
-          aria-label="Добавить предметы"
+          aria-label="Добавить предмет"
           :disabled="!text.trim()"
           @click="add"
         >

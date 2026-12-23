@@ -11,6 +11,14 @@ const id = useId()
 const month = ref('')
 const mode = ref('days')
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const selectedDate = computed(() => {
+  const sameYear = state.day.slice(0, 4) === state.today.slice(0, 4)
+  return formatDay(state.day, {
+    day: 'numeric',
+    month: 'long',
+    year: sameYear ? undefined : 'numeric',
+  }).replace(' г.', '')
+})
 const months = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(new Date(2026, i, 1)),
 )
@@ -55,7 +63,7 @@ function choose(day) {
       class="date-trigger"
       aria-label="Выбрать дату"
     >
-      {{ formatDay(state.day, { day: 'numeric', month: 'long', year: 'numeric' }).replace(' г.', '') }}
+      {{ selectedDate }}
       <ChevronDown :size="19" />
     </button>
     <div

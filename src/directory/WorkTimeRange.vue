@@ -146,6 +146,9 @@ function moveEnd(event) {
     border 0
     background transparent
 
+    &:focus
+      outline none
+
     &::-webkit-slider-thumb
       appearance none
       pointer-events auto

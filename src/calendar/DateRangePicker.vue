@@ -5,10 +5,12 @@ import { changeDay, formatDay } from '../shared/time.js'
 
 const props = defineProps({
   today: { type: String, required: true },
+  periods: { type: Array, default: () => [] },
   disabled: Boolean,
 })
 const range = defineModel({ type: Object, required: true })
 const month = ref((range.value.first_day || props.today).slice(0, 7) + '-01')
+const conflict = ref(false)
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const days = computed(() => {
   const shift = (new Date(month.value + 'T12:00Z').getUTCDay() + 6) % 7
@@ -23,9 +25,16 @@ function move(offset) {
 
 function choose(day) {
   const { first_day: first, last_day: last } = range.value
+  conflict.value = Boolean(first && !last && day >= first && overlapsLeave(first, day))
+  if (conflict.value) return
+
   range.value = !first || last || day < first
     ? { first_day: day, last_day: '' }
     : { first_day: first, last_day: day }
+}
+
+function overlapsLeave(first, last = first) {
+  return props.periods.some(period => period.first_day <= last && period.last_day >= first)
 }
 </script>
 
@@ -34,10 +43,20 @@ function choose(day) {
     <legend>Даты отпуска</legend>
     <header>
       <strong aria-live="polite">{{ formatDay(month, { month: 'long', year: 'numeric' }) }}</strong>
-      <button type="button" class="icon" aria-label="Предыдущий месяц" @click="move(-1)">
+      <button
+        type="button"
+        class="icon"
+        aria-label="Предыдущий месяц"
+        @click="move(-1)"
+      >
         <ChevronLeft />
       </button>
-      <button type="button" class="icon" aria-label="Следующий месяц" @click="move(1)">
+      <button
+        type="button"
+        class="icon"
+        aria-label="Следующий месяц"
+        @click="move(1)"
+      >
         <ChevronRight />
       </button>
     </header>
@@ -47,11 +66,13 @@ function choose(day) {
         v-for="day in days"
         :key="day"
         type="button"
-        :aria-label="day"
+        :aria-label="overlapsLeave(day) ? day + ', отпуск' : day"
+        :disabled="overlapsLeave(day)"
         :aria-pressed="day === range.first_day || day === range.last_day"
         :class="{
           outside: day.slice(0, 7) !== month.slice(0, 7),
           current: day === today,
+          'existing-leave': overlapsLeave(day),
           'in-range': day > range.first_day && day < range.last_day,
         }"
         @click="choose(day)"
@@ -60,7 +81,8 @@ function choose(day) {
       </button>
     </div>
     <p class="muted" aria-live="polite">
-      <template v-if="range.last_day">
+      <template v-if="conflict">Выбранный период пересекается с добавленным отпуском.</template>
+      <template v-else-if="range.last_day">
         {{ formatDay(range.first_day) }} — {{ formatDay(range.last_day) }}
       </template>
       <template v-else-if="range.first_day">
@@ -94,6 +116,12 @@ function choose(day) {
     border-radius 5px
     color var(--accent-ink)
     background var(--warm-hover)
+
+  button.existing-leave
+    width 100%
+    border-radius 5px
+    color var(--muted)
+    background var(--hover)
 
   button
     transition color .14s, background-color .14s

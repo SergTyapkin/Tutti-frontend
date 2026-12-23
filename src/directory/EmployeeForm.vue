@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { shortTime } from '../shared/time.js'
@@ -16,6 +16,8 @@ const ready = ref(false)
 const invitation = ref('')
 const bookable = ref(false)
 const weekdays = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
+const removeDayPopup = useTemplateRef('removeDayPopup')
+const pendingDay = ref(null)
 const hours = ref({})
 let shiftId = 0
 const shifts = computed(() => Object.values(hours.value).flat())
@@ -89,9 +91,21 @@ function removeShift(weekday, id) {
   else delete hours.value[weekday]
 }
 
-function toggleDay(weekday, checked) {
-  if (checked) addShift(weekday)
-  else delete hours.value[weekday]
+function toggleDay(weekday, event) {
+  if (event.target.checked) {
+    addShift(weekday)
+    return
+  }
+  if (!hours.value[weekday]?.length) return
+
+  event.target.checked = true
+  pendingDay.value = weekday
+  removeDayPopup.value.showPopover()
+}
+
+function confirmRemoveDay() {
+  delete hours.value[pendingDay.value]
+  removeDayPopup.value.hidePopover()
 }
 
 function createPosition() {
@@ -168,7 +182,7 @@ function save() {
               <input
                 type="checkbox"
                 :checked="!!hours[number]"
-                @change="toggleDay(number, $event.target.checked)"
+                @change="toggleDay(number, $event)"
               >
               {{ label }}
             </label>
@@ -203,6 +217,33 @@ function save() {
             </Transition>
           </div>
         </fieldset>
+        <div
+          ref="removeDayPopup"
+          class="date-panel remove-work-day"
+          popover="auto"
+          role="alertdialog"
+          aria-label="Удаление рабочих интервалов"
+        >
+          <strong>{{ weekdays[pendingDay] }}</strong>
+          <p>Удалить все рабочие интервалы этого дня? Восстановить их не получится.</p>
+          <div class="actions">
+            <button
+              type="button"
+              class="secondary"
+              autofocus
+              @click="removeDayPopup.hidePopover()"
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              class="danger"
+              @click="confirmRemoveDay"
+            >
+              Удалить интервалы
+            </button>
+          </div>
+        </div>
       </div>
     </Transition>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
@@ -226,6 +267,16 @@ function save() {
 .work-schedule
   display grid
   gap 8px
+
+.remove-work-day
+  inset 0
+  margin auto
+  padding 16px
+  width 360px
+  max-width calc(100vw - 32px)
+
+  p
+    margin-block 8px 12px
 
 .work-day
   display grid

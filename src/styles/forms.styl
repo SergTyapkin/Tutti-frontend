@@ -1,16 +1,18 @@
-input:not([type='checkbox']), textarea, select
+input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select
   width 100%
   padding 10px 12px
-  background var(--panel)
-  border 1px solid var(--field-edge)
-  border-radius 9px
+  background transparent
+  border 0
+  border-bottom 2px solid var(--field-edge)
+  border-radius 0
   font-weight 500
   font-size 14px
 
-  &:focus
-    outline 2px solid #ffbd8b
-    outline-offset 0
-    border-color #f78640
+  transition border-color .15s
+
+  &:hover:not(:disabled), &:focus
+    outline none
+    border-bottom-color var(--field-highlight)
 
   &:disabled
     background var(--neutral-tint)

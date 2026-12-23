@@ -149,10 +149,18 @@
   scroll-padding 85px 10px 12px var(--gutter)
 
 .day-grid
+  --teacher-width 166px
   animation reveal .18s ease-out
   display grid
-  grid-template-columns var(--gutter) repeat(var(--columns), minmax(166px, 1fr))
-  min-width 100%
+  grid-template-columns var(--gutter) repeat(var(--columns), minmax(var(--teacher-width), 1fr))
+  width 100%
+  min-width calc(var(--gutter) + var(--columns) * var(--teacher-width))
+
+.calendar-empty
+  grid-column 1 / -1
+  position sticky
+  left 0
+  justify-self start
 
 .teacher-head, .time-head
   border-bottom 1px solid var(--line)
@@ -209,12 +217,17 @@
   z-index 1
 
   div
+    position relative
     font-variant-numeric tabular-nums
     height var(--hour)
     border-bottom 1px solid var(--line)
     text-align center
-    padding-top 8px
     font-size 12px
+    overflow hidden
+
+    span
+      position absolute
+      inset 8px 0 auto
 
   .time-axis-end
     position absolute
@@ -256,6 +269,7 @@
   color var(--accent-ink)
   user-select none
   cursor crosshair
+  overflow hidden
 
   svg
     opacity 0

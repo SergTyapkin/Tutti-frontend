@@ -138,20 +138,20 @@ test('create a series and resolve an affected booking before saving leave', asyn
     const range = modal.getByRole('group', { name: 'Даты отпуска' })
     const start = range.getByRole('button', { name: dates[1], exact: true })
     if (!await start.count()) await range.getByRole('button', { name: 'Следующий месяц' }).click()
-    const preview = modal.getByRole('button', { name: 'Проверить записи' })
+    const preview = modal.getByRole('button', { name: 'Проверить наличие занятий' })
     await expect(preview).toBeDisabled()
     await start.click()
     await expect(preview).toBeDisabled()
     await start.click()
     await preview.click()
-    await expect(modal.getByRole('button', { name: 'Сохранить отпуск' })).toHaveCount(0)
+    await expect(modal.getByRole('button', { name: 'Добавить отпуск' })).toHaveCount(0)
     await modal.getByRole('button', { name: new RegExp(subject) }).click()
     await modal.getByRole('button', { name: 'Отменить запись' }).click()
     await modal.getByRole('button', { name: 'Да, отменить' }).click()
     await expect(modal.getByText('Затронутых записей нет.')).toBeVisible()
     const saved = page.waitForResponse(response => response.request().method() === 'POST'
       && response.url().endsWith('/leave'))
-    await modal.getByRole('button', { name: 'Сохранить отпуск' }).click()
+    await modal.getByRole('button', { name: 'Добавить отпуск' }).click()
     const response = await saved
     expect(response.status()).toBe(201)
     employee = response.url()
@@ -216,13 +216,11 @@ test('switches themes with the operating system and with accounts', async ({ pag
   test.skip(!process.env.TUTTI_TEACHER_PASSWORD, 'Teacher password is required for the switch')
   const root = page.locator('html')
   const settings = page.getByRole('navigation').getByText('Настройки')
-  const theme = page.getByRole('button', { name: 'Тема оформления' })
   async function selectTheme(label, value) {
     await settings.click()
     if (await root.getAttribute('data-theme') !== value) {
-      await theme.click()
       const saved = page.waitForResponse(response => response.url().endsWith('/api/account/theme'))
-      await page.getByRole('option', { name: label }).click()
+      await page.getByRole('group', { name: 'Оформление' }).getByText(label, { exact: true }).click()
       expect((await saved).ok()).toBe(true)
     }
     await expect(root).toHaveAttribute('data-theme', value)
