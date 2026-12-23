@@ -5,6 +5,7 @@ import { useWorkspace } from '../workspace.js'
 import { changeDay, clockAt, formatDay, hourRange, minutes, shortTime } from '../shared/time.js'
 import PersonAvatar from '../shared/PersonAvatar.vue'
 import InstrumentMark from './InstrumentMark.vue'
+import { instrumentKey, uniqueInstruments } from './instruments.js'
 import LessonDetails from './LessonDetails.vue'
 import DayPicker from './DayPicker.vue'
 import './calendar.styl'
@@ -29,8 +30,8 @@ const clockTimer = setInterval(refreshClock, 60_000)
 onBeforeUnmount(() => clearInterval(clockTimer))
 const nowPosition = computed(() => {
   const hour = minutes(localClock.value) / 60
-  return state.day === state.today && hour >= firstHour.value && hour < lastHour.value
-    ? 'calc(' + (hour - firstHour.value) + ' * var(--hour))'
+  return state.day === state.today && hour >= firstHour && hour < lastHour
+    ? 'calc(' + (hour - firstHour) + ' * var(--hour))'
     : null
 })
 function hasPassed(item) {
@@ -46,20 +47,23 @@ watch(() => state.focusedTask, id => {
 
 onBeforeUnmount(() => state.clearTaskFocus())
 
-const columns = computed(() => state.calendar?.availability || [])
+const allColumns = computed(() => state.calendar?.availability || [])
+const subjects = computed(() => uniqueInstruments(allColumns.value.flatMap(
+  column => state.employee(column.employee_id)?.instruments ?? [],
+)))
+const chosenSubjects = ref([])
+const columns = computed(() => {
+  const keys = chosenSubjects.value.filter(key => subjects.value.some(name => instrumentKey(name) === key))
+  if (!keys.length || subjects.value.length < 2) return allColumns.value
+  return allColumns.value.filter(column => state.employee(column.employee_id)?.instruments.some(
+    name => keys.includes(instrumentKey(name)),
+  ))
+})
 const appointments = computed(() => state.calendar?.appointments || [])
 const datedTasks = computed(() => state.tasks.filter(task => task.due_date === state.day && !task.completed))
-const deadlines = computed(() => datedTasks.value.filter(task => task.due_time).map(task => minutes(task.due_time)))
-const shifts = computed(() => columns.value.filter(item => item.opens && item.closes))
-const firstHour = computed(() => {
-  const starts = shifts.value.map(item => Math.floor(minutes(item.opens) / 60))
-  return Math.min(9, ...starts, ...deadlines.value.map(value => Math.floor(value / 60)))
-})
-const lastHour = computed(() => {
-  const ends = shifts.value.map(item => Math.ceil(minutes(item.closes) / 60))
-  return Math.max(20, ...ends, ...deadlines.value.map(value => Math.floor(value / 60) + 1))
-})
-const hours = computed(() => Array.from({ length: lastHour.value - firstHour.value }, (_, index) => index + firstHour.value))
+const firstHour = 8
+const lastHour = 23
+const hours = Array.from({ length: lastHour - firstHour }, (_, index) => index + firstHour)
 const dayLabel = computed(() => formatDay(state.day, { weekday: 'long' }))
 const timeZoneLabel = computed(() => {
   const formatter = new Intl.DateTimeFormat('ru-RU', {
@@ -76,8 +80,9 @@ const markers = computed(() => {
   if (!lanes.length) return grouped
 
   for (const task of datedTasks.value) {
+    if (!grouped.has(task.assignee_id) && allColumns.value.some(column => column.employee_id === task.assignee_id)) continue
     const lane = grouped.get(task.assignee_id) || grouped.get(lanes[0])
-    const offset = task.due_time ? minutes(task.due_time) / 60 - firstHour.value : 0
+    const offset = task.due_time ? minutes(task.due_time) / 60 - firstHour : 0
     const overlap = lane.filter(item => Math.abs(item.offset - offset) < 0.25).length
     lane.push({ task, offset, overlap })
   }
@@ -97,6 +102,13 @@ function showTask(task) {
 
 function move(offset) {
   state.load(changeDay(state.day, offset))
+}
+
+function toggleSubject(name) {
+  const key = instrumentKey(name)
+  chosenSubjects.value = chosenSubjects.value.includes(key)
+    ? chosenSubjects.value.filter(item => item !== key)
+    : [...chosenSubjects.value, key]
 }
 
 function startHeaderDrag(event) {
@@ -132,8 +144,10 @@ function openTeacher(event, employeeId) {
 }
 
 function rangeStyle(start, end) {
-  const offset = (minutes(start) / 60) - firstHour.value
-  const duration = (minutes(end) - minutes(start)) / 60
+  const starts = Math.max(firstHour, minutes(start) / 60)
+  const ends = Math.min(lastHour, minutes(end) / 60)
+  const offset = starts - firstHour
+  const duration = ends - starts
   return {
     top: 'calc(' + offset + ' * var(--hour) + 3px)',
     height: 'max(18px, calc(' + duration + ' * var(--hour) - 6px))',
@@ -141,12 +155,20 @@ function rangeStyle(start, end) {
 }
 
 function bookingsFor(employeeId) {
-  return appointments.value.filter(item => item.employee_id === employeeId)
+  return appointments.value.filter(item => item.employee_id === employeeId
+    && minutes(item.start) < lastHour * 60 && minutes(item.end) > firstHour * 60)
 }
 
 function openHour(column, hour) {
-  return !column.on_leave && column.opens &&
-    minutes(column.opens) <= hour * 60 && minutes(column.closes) >= (hour + 1) * 60
+  if (column.on_leave) return false
+  const periods = column.periods ?? (column.opens ? [column] : [])
+  let end = hour * 60
+  for (const period of periods) {
+    if (minutes(period.opens) > end) break
+    end = Math.max(end, minutes(period.closes))
+    if (end >= (hour + 1) * 60) return true
+  }
+  return false
 }
 
 function begin(event, column, hour) {
@@ -167,7 +189,13 @@ function drag(event, column) {
   if (!range) return
   const offset = Math.round((event.clientY - range.origin) / range.height)
   const hour = range.first + offset
-  if (openHour(column, hour)) range.last = hour
+  const first = Math.min(range.first, hour)
+  const last = Math.max(range.first, hour)
+  if (first < firstHour || last >= lastHour) return
+  for (let item = first; item <= last; item++) {
+    if (!openHour(column, item)) return
+  }
+  range.last = hour
 }
 
 function finish() {
@@ -205,9 +233,28 @@ function selected(column, hour) {
       </div>
       <DayPicker />
       <span class="weekday">{{ dayLabel }}</span>
-      <button v-if="state.can('calendar.write')" class="primary new-booking" @click="state.open('booking')">
-        <Plus /> <span>Запись</span>
-      </button>
+      <div class="calendar-actions">
+        <div
+          v-if="subjects.length > 1"
+          class="subject-filters"
+          role="group"
+          aria-label="Предметы преподавания"
+        >
+          <button
+            v-for="name in subjects"
+            :key="instrumentKey(name)"
+            type="button"
+            :aria-label="name"
+            :aria-pressed="chosenSubjects.includes(instrumentKey(name))"
+            @click="toggleSubject(name)"
+          >
+            <InstrumentMark :name="name" />
+          </button>
+        </div>
+        <button v-if="state.can('calendar.write')" class="primary new-booking" @click="state.open('booking')">
+          <Plus /> <span>Запись</span>
+        </button>
+      </div>
     </header>
 
     <div v-if="columns.length" ref="gridScroll" class="grid-scroll">
@@ -227,13 +274,13 @@ function selected(column, hour) {
             :key="column.employee_id"
             type="button"
             class="teacher"
-            :aria-label="state.employee(column.employee_id).name"
+            :aria-label="state.employee(column.employee_id).name + (column.on_leave ? ', в отпуске' : '')"
             @click="openTeacher($event, column.employee_id)"
           >
             <PersonAvatar :name="state.employee(column.employee_id).name" />
             <span>
               {{ state.employee(column.employee_id).name }}
-              <small v-if="column.on_leave">В отпуске</small>
+              <small v-if="column.on_leave" class="teacher-leave">Отпуск</small>
               <small v-else class="teacher-instruments">
                 <InstrumentMark v-for="name in state.employee(column.employee_id).instruments" :key="name" :name="name" />
               </small>
@@ -244,6 +291,7 @@ function selected(column, hour) {
         <div class="time-axis">
           <span v-if="nowPosition" class="now-clock" :style="{ top: nowPosition }">{{ localClock }}</span>
           <div v-for="hour in hours" :key="hour">{{ clockAt(hour) }}</div>
+          <span class="time-axis-end">{{ clockAt(lastHour) }}</span>
         </div>
         <div
           v-for="(column, index) in columns"

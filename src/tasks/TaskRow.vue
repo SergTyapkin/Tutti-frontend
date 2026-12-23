@@ -9,6 +9,7 @@ import DeadlinePicker from './DeadlinePicker.vue'
 const props = defineProps({
   task: { type: Object, required: true },
   showAssignee: Boolean,
+  dragging: Boolean,
 })
 const state = useWorkspace()
 const row = useTemplateRef('row')
@@ -72,7 +73,8 @@ function update(changes) {
     ref="row"
     class="task-row"
     :data-task-id="task.id"
-    :class="{ complete: task.completed, 'is-linked': linked }"
+    :class="{ complete: task.completed, 'is-linked': linked, 'is-dragging': dragging }"
+    :draggable="!editing"
     @mouseenter="state.focusTask(task)"
     @mouseleave="state.focusTask(null)"
     @focusin="state.focusTask(task)"

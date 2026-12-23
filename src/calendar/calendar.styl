@@ -109,8 +109,35 @@
       height 43px
       border-radius 12px
 
-.new-booking
+.calendar-actions
   margin-left auto
+  display flex
+  align-items center
+  flex-wrap wrap
+  gap 8px
+  min-width 0
+
+.subject-filters
+  display flex
+  flex-wrap wrap
+  gap 4px
+
+  button
+    display grid
+    place-items center
+    min-width 30px
+    min-height 30px
+    padding 4px 7px
+    border-radius 8px
+    font-size 12px
+    transition color .14s, background-color .14s
+
+    &:hover
+      color var(--accent-ink)
+
+    &[aria-pressed='true']
+      color #311707
+      background var(--accent)
 
 .grid-scroll
   min-height 0
@@ -160,6 +187,11 @@
   small
     font-size 11.5px
 
+  .teacher-leave
+    display block
+    white-space nowrap
+    color var(--muted)
+
 .time-head
   left 0
   display grid
@@ -183,6 +215,14 @@
     text-align center
     padding-top 8px
     font-size 12px
+
+  .time-axis-end
+    position absolute
+    inset-inline 0
+    bottom 4px
+    text-align center
+    font-variant-numeric tabular-nums
+    font-size 11px
 
 .lane
   --lesson-bg var(--lesson-orange-bg)
@@ -362,9 +402,11 @@
     display grid
     grid-template-columns 1fr auto
 
-  .new-booking
+  .calendar-actions
     grid-column 2
     grid-row 1
+
+  .new-booking
     min-height 36px
     padding 8px 12px
 

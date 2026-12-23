@@ -2,6 +2,7 @@ import { inject, onUnmounted, provide, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorText } from './shared/api.js'
 import { dayInZone } from './shared/time.js'
+import { useOverlayHistory } from './shared/overlayHistory.js'
 
 const key = Symbol('workspace')
 
@@ -58,9 +59,11 @@ export function provideWorkspace() {
     client: id => state.clients.find(person => person.id === id),
     open(type, data = {}) {
       state.modal = { type, data, key: ++modalKey }
+      overlays.sync()
     },
     close() {
       state.modal = null
+      overlays.sync()
     },
     load,
     request,
@@ -68,6 +71,7 @@ export function provideWorkspace() {
     logout,
     navigate,
   })
+  const overlays = useOverlayHistory(router, () => state.modal, () => { state.modal = null })
 
   function reset() {
     loading?.abort()
@@ -82,7 +86,7 @@ export function provideWorkspace() {
     state.savedTasks = []
     state.pendingTasks.clear()
     state.taskError = ''
-    state.modal = null
+    state.close()
     state.error = ''
     state.pending = false
   }
@@ -105,6 +109,7 @@ export function provideWorkspace() {
     state.today = dayInZone(session.timezone)
     state.day = state.today
     if (switched || (router.currentRoute.value.name === 'clients' && !state.can('clients.read'))) {
+      await overlays.settle()
       await router.replace('/')
     }
     await load()
@@ -178,6 +183,7 @@ export function provideWorkspace() {
 
   async function navigate(path, query = {}) {
     state.close()
+    await overlays.settle()
     await router.push({ path, query })
   }
 
@@ -186,6 +192,7 @@ export function provideWorkspace() {
       await request('/session', { method: 'DELETE' })
       reset()
       sessions.postMessage('changed')
+      await overlays.settle()
       await router.replace('/')
     } catch (error) {
       if (state.session) state.error = errorText(error)

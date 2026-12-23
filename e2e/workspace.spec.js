@@ -157,7 +157,7 @@ test('create a series and resolve an affected booking before saving leave', asyn
     employee = response.url()
     const leave = await response.json()
     employee += '/' + leave.id
-    await expect(page.getByText('В отпуске', { exact: true })).toBeVisible()
+    await expect(page.getByText('Отпуск', { exact: true })).toBeVisible()
     const first = await page.request.get('/api/calendar?day=' + dates[0])
     expect((await first.json()).appointments.some(item => item.subject === subject)).toBe(true)
   } finally {
@@ -330,22 +330,22 @@ test('create a position, issue a private QR invitation, edit the employee', asyn
   await expect(modal.getByLabel('Имя и фамилия')).toHaveValue(name)
   await expect(modal.getByRole('button', { name: 'Должность', exact: true })).toContainText(position)
   await modal.getByLabel('Ведёт приём').check()
-  await modal.getByLabel('Инструменты и типы занятий').fill('Гитара')
+  const instruments = modal.getByRole('button', { name: 'Инструменты и предметы преподавания' })
+  await instruments.click()
+  await modal.getByRole('checkbox', { name: 'Гитара', exact: true }).check()
+  await instruments.click()
   const schedule = modal.getByRole('group', { name: 'Рабочее время' })
   await expect(schedule.getByRole('checkbox', { checked: true })).toHaveCount(0)
   await schedule.getByLabel('Понедельник', { exact: true }).check()
   await schedule.getByLabel('Среда', { exact: true }).check()
   const times = [
-    ['Понедельник: начало', '10:00'],
-    ['Понедельник: конец', '15:30'],
-    ['Среда: начало', '13:00'],
-    ['Среда: конец', '18:30'],
+    ['Понедельник, интервал 1', '10:00', '15:30'],
+    ['Среда, интервал 1', '13:00', '18:30'],
   ]
-  for (const [label, time] of times) {
-    await schedule.getByRole('button', { name: label }).click()
-    const picker = schedule.locator('.deadline-panel:popover-open')
-    await picker.getByLabel('Ввести время').fill(time)
-    await picker.getByRole('button', { name: 'Готово' }).click()
+  for (const [label, opens, closes] of times) {
+    const interval = schedule.getByRole('group', { name: label })
+    await interval.getByRole('textbox', { name: 'Начало' }).fill(opens)
+    await interval.getByRole('textbox', { name: 'Конец' }).fill(closes)
   }
   await modal.getByText('Создать приглашение').click()
   await expect(modal.getByLabel('QR-код приглашения')).toBeVisible()
@@ -361,8 +361,10 @@ test('create a position, issue a private QR invitation, edit the employee', asyn
   await modal.getByRole('button', { name: 'Готово', exact: true }).click()
   await page.locator('.team-branch .row-title').filter({ hasText: name }).click()
   await modal.getByText('Изменить данные').click()
-  for (const [label, time] of times) {
-    await expect(schedule.getByRole('button', { name: label })).toContainText(time)
+  for (const [label, opens, closes] of times) {
+    const interval = schedule.getByRole('group', { name: label })
+    await expect(interval.getByRole('textbox', { name: 'Начало' })).toHaveValue(opens)
+    await expect(interval.getByRole('textbox', { name: 'Конец' })).toHaveValue(closes)
   }
   await modal.getByLabel('Имя и фамилия').fill(name + ' новый')
   await modal.getByText('Сохранить').click()

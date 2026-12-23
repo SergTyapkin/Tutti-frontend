@@ -5,7 +5,8 @@ import { useSubmission } from '../shared/useSubmission.js'
 import { shortTime } from '../shared/time.js'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import ShareLink from '../shared/ShareLink.vue'
-import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import InstrumentMenu from './InstrumentMenu.vue'
+import WorkTimeRange from './WorkTimeRange.vue'
 
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
@@ -16,11 +17,19 @@ const invitation = ref('')
 const bookable = ref(false)
 const weekdays = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
 const hours = ref({})
-const shifts = computed(() => Object.values(hours.value))
-const validSchedule = computed(() => shifts.value.length > 0 && shifts.value.every(
-  shift => shift.opens && shift.closes > shift.opens,
+let shiftId = 0
+const shifts = computed(() => Object.values(hours.value).flat())
+const validClock = value => /^(?:0[8-9]|1\d|2[0-2]):[0-5]\d$|^23:00$/.test(value)
+const invalidDays = computed(() => new Set(
+  Object.entries(hours.value)
+    .filter(([, day]) => !validDay(day))
+    .map(([weekday]) => Number(weekday)),
 ))
-const instruments = ref('')
+const instruments = ref([])
+const knownInstruments = computed(() => state.employees.flatMap(person => person.instruments))
+const invalidBooking = computed(() => bookable.value && (
+  !instruments.value.length || instruments.value.length > 50 || !shifts.value.length || invalidDays.value.size
+))
 const form = reactive({
   name: '',
   position_id: '',
@@ -44,27 +53,44 @@ onMounted(() => submit(async () => {
     form.position_id = data.position_id
     form.manager_id = data.manager_id
     form.version = data.version
-    instruments.value = data.instruments.join(', ')
+    instruments.value = [...data.instruments]
     bookable.value = !!data.schedule
     if (bookable.value) {
-      hours.value = Object.fromEntries(data.schedule.days.map(day => [day.weekday, {
-        weekday: day.weekday,
-        opens: shortTime(day.opens),
-        closes: shortTime(day.closes),
-      }]))
+      for (const { weekday, opens, closes } of data.schedule.days) {
+        addShift(weekday, shortTime(opens), shortTime(closes))
+      }
     }
   }
   ready.value = true
 }))
 
 function values() {
-  const subjects = instruments.value.split(',').map(item => item.trim()).filter(Boolean)
-  const schedule = bookable.value ? { days: shifts.value.map(shift => ({ ...shift })) } : null
-  return { ...form, instruments: subjects, schedule }
+  const days = shifts.value.map(({ weekday, opens, closes }) => ({ weekday, opens, closes }))
+  const schedule = bookable.value ? { days } : null
+  return { ...form, instruments: [...instruments.value], schedule }
+}
+
+function validDay(day) {
+  const sorted = [...day].sort((a, b) => a.opens.localeCompare(b.opens))
+  return sorted.every(({ opens, closes }, index) =>
+    validClock(opens) && validClock(closes) && closes > opens
+    && (!index || sorted[index - 1].closes <= opens),
+  )
+}
+
+function addShift(weekday, opens = '', closes = '') {
+  const day = hours.value[weekday] ??= []
+  day.push({ id: ++shiftId, weekday, opens, closes })
+}
+
+function removeShift(weekday, id) {
+  const remaining = hours.value[weekday].filter(shift => shift.id !== id)
+  if (remaining.length) hours.value[weekday] = remaining
+  else delete hours.value[weekday]
 }
 
 function toggleDay(weekday, checked) {
-  if (checked) hours.value[weekday] = { weekday, opens: '', closes: '' }
+  if (checked) addShift(weekday)
   else delete hours.value[weekday]
 }
 
@@ -81,7 +107,7 @@ function reissue() {
 }
 
 function save() {
-  if (bookable.value && !validSchedule.value) return
+  if (invalidBooking.value) return
 
   submit(async () => {
     const result = await state.request(original.id ? '/employees/' + original.id : '/employees', {
@@ -133,9 +159,7 @@ function save() {
     <label class="inline"><input v-model="bookable" type="checkbox"> Ведёт приём</label>
     <Transition name="fade">
       <div v-if="bookable" class="form">
-        <label>Инструменты и типы занятий
-          <input v-model="instruments" required placeholder="Гитара, вокал, сольфеджио">
-        </label>
+        <InstrumentMenu v-model="instruments" :options="knownInstruments" />
         <fieldset class="work-schedule">
           <legend>Рабочее время</legend>
           <p class="muted">Отметьте рабочие дни и укажите время для каждого.</p>
@@ -149,34 +173,32 @@ function save() {
               {{ label }}
             </label>
             <Transition name="fade">
-              <div v-if="hours[number]" class="fields">
-                <div class="field booking-picker">
-                  Начало
-                  <DeadlinePicker
-                    mode="time"
-                    label="Указать время"
-                    :field="label + ': начало'"
-                    :time="hours[number].opens"
-                    @save="(_, time) => hours[number].opens = time"
-                  />
-                </div>
-                <div class="field booking-picker">
-                  Конец
-                  <DeadlinePicker
-                    mode="time"
-                    label="Указать время"
-                    :field="label + ': конец'"
-                    :time="hours[number].closes"
-                    @save="(_, time) => hours[number].closes = time"
-                  />
-                </div>
+              <div v-if="hours[number]" class="work-periods">
+                <TransitionGroup name="fade">
+                  <div v-for="(shift, index) in hours[number]" :key="shift.id" class="work-period">
+                    <WorkTimeRange
+                      v-model:opens="shift.opens"
+                      v-model:closes="shift.closes"
+                      :label="`${label}, интервал ${index + 1}`"
+                    />
+                    <button
+                      type="button"
+                      class="link"
+                      :aria-label="`Удалить интервал ${index + 1}, ${label}`"
+                      @click="removeShift(number, shift.id)"
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                </TransitionGroup>
                 <p
-                  v-if="hours[number].opens && hours[number].closes && hours[number].closes <= hours[number].opens"
+                  v-if="invalidDays.has(number) && hours[number].every(shift => shift.opens && shift.closes)"
                   class="alert"
                   role="alert"
                 >
-                  Конец рабочего дня должен быть позже начала.
+                  Проверьте время в пределах 08:00–23:00 и отсутствие пересечений.
                 </p>
+                <button type="button" class="link" @click="addShift(number)">+ Добавить интервал</button>
               </div>
             </Transition>
           </div>
@@ -184,7 +206,7 @@ function save() {
       </div>
     </Transition>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <button class="primary" :disabled="busy || !form.position_id || (bookable && !validSchedule)">
+    <button class="primary" :disabled="busy || !form.position_id || !!invalidBooking">
       {{ original.id ? 'Сохранить' : 'Создать приглашение' }}
     </button>
     <button
@@ -209,11 +231,18 @@ function save() {
   display grid
   gap 6px
 
-  .fields
+  .work-periods
+    display grid
+    gap 8px
     margin-inline-start 24px
 
-  .alert
-    grid-column 1 / -1
+  .work-period
+    display grid
+    border-bottom 1px solid var(--line)
+    padding-bottom 5px
+
+    .link
+      justify-self end
 
   .fade-leave-active
     pointer-events none
