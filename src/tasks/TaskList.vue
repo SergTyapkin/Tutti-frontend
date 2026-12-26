@@ -102,7 +102,7 @@ function prepareLeavingRow(row) {
   <section class="task-list" :class="{ 'is-reordering': !!dragged }">
     <header>
       <h2>Задачи</h2>
-      <button class="icon add-task" aria-label="Добавить задачу" @click="state.open('task')"><Plus /></button>
+      <button class="link add-task" @click="state.open('task')"><Plus :size="16" /> задача</button>
     </header>
     <div class="task-filters">
       <button :class="{ chosen: filter === 'mine' }" @click="filter = 'mine'">Мои</button>

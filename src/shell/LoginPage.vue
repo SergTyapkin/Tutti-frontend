@@ -55,7 +55,7 @@ async function submit() {
     <section class="login-form form">
       <div class="brand compact-brand"><img src="/tutti.svg" alt="">Tutti</div>
       <h1>Вход в Tutti</h1>
-      <p class="muted">{{ clientLogin ? 'Кабинет клиента' : 'Аккаунт сотрудника' }}</p>
+      <p class="muted">{{ clientLogin ? 'Кабинет ученика' : 'Аккаунт сотрудника' }}</p>
       <Transition name="fade" mode="out-in">
         <form
           v-if="mode === 'password'"
@@ -117,7 +117,7 @@ async function submit() {
         </div>
       </Transition>
       <RouterLink class="link" :to="clientLogin ? '/' : '/cabinet'">
-        {{ clientLogin ? 'Вход для сотрудников' : 'Вход для клиентов' }}
+        {{ clientLogin ? 'Вход для сотрудников' : 'Вход для учеников' }}
       </RouterLink>
     </section>
   </main>

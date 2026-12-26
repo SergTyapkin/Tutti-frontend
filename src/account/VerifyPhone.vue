@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import { ExternalLink, CheckCircle2 } from '@lucide/vue'
 import { api, errorText } from '../shared/api.js'
@@ -111,7 +112,7 @@ onBeforeUnmount(() => {
         </a>
         <p class="muted">Нажмите «Старт», отправьте боту свой контакт кнопкой «Поделиться номером» и вернитесь сюда. Номер должен совпадать с указанным выше. Запрос действует 10 минут.</p>
       </template>
-      <button class="link" type="button" @click="reset">Изменить номер или мессенджер</button>
+      <ActionIcon label="Изменить номер или мессенджер" @click="reset" />
     </template>
     <p v-if="error" role="alert" class="alert">{{ error }}</p>
   </div>

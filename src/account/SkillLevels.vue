@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { onMounted, ref } from 'vue'
 import { useSubmission } from '../shared/useSubmission.js'
 import { useWorkspace } from '../workspace.js'
@@ -27,9 +28,9 @@ function save() {
       <label>Название уровня
         <input v-model.trim="levels[id]" maxlength="120" required>
       </label>
-      <button type="button" class="link" @click="delete levels[id]">Удалить</button>
+      <ActionIcon remove label="Удалить уровень" @click="delete levels[id]" />
     </div>
-    <button type="button" class="secondary" @click="add">Добавить уровень</button>
+    <button type="button" class="secondary" @click="add">+ уровень</button>
     <button class="primary" :disabled="busy">Сохранить</button>
   </form>
   <p v-if="error" class="alert" role="alert">{{ error }}</p>

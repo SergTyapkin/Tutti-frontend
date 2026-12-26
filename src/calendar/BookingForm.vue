@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, Trash2, Plus, UserRound, X } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
@@ -257,7 +258,7 @@ function createClient() {
   <form class="form booking-form" @submit.prevent="save()">
     <header class="booking-header">
       <h2 id="modal-heading">
-        {{ original.id ? 'Изменить запись' : 'Новая запись' }} —
+        {{ original.id ? 'Запись' : '+ запись' }} —
         <ChoiceMenu
           v-if="!finishedLesson"
           v-model="form.kind"
@@ -287,7 +288,7 @@ function createClient() {
         <span class="trial-label">Пробное занятие</span>
       </label>
       <p>{{ original.subject }} · {{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
-      <button type="button" class="secondary" @click="editingHistory = true">Изменить занятие</button>
+      <ActionIcon label="Изменить занятие" @click="editingHistory = true" />
       <button
         v-if="original.series_id"
         type="button"
@@ -382,7 +383,7 @@ function createClient() {
         <input v-model="form.subject" maxlength="120" :placeholder="defaultTitle">
       </label>
       <fieldset v-if="isLesson" class="participants">
-        <legend>Клиенты · {{ form.client_ids.length }} из {{ effective }}</legend>
+        <legend>Ученики · {{ form.client_ids.length }} из {{ effective }}</legend>
         <ChoiceMenu
           v-if="groupOptions.length"
           :model-value="chosenGroup"
@@ -394,8 +395,8 @@ function createClient() {
         <input
           v-model="search"
           type="search"
-          placeholder="Найти клиента"
-          aria-label="Найти клиента"
+          placeholder="Найти ученика"
+          aria-label="Найти ученика"
         >
         <div class="participant-list">
           <label v-for="person in filtered" :key="person.id">
@@ -407,7 +408,7 @@ function createClient() {
             >
             {{ person.name }}
           </label>
-          <p v-if="!filtered.length" class="muted">Клиентов не найдено</p>
+          <p v-if="!filtered.length" class="muted">Учеников не найдено</p>
         </div>
         <button
           v-if="state.can('clients.write')"
@@ -416,7 +417,7 @@ function createClient() {
           :disabled="form.client_ids.length >= effective"
           @click="createClient"
         >
-          <Plus :size="16" /> Создать клиента
+          <Plus :size="16" /> ученик
         </button>
       </fieldset>
 
@@ -452,7 +453,7 @@ function createClient() {
             <template v-if="canPrice && form.client_ids.length">
               <label v-for="id in form.client_ids" :key="id">
                 Стоимость занятия · {{ state.client(id)?.name }}
-                <input v-model="priceText[id]" inputmode="decimal" placeholder="По тарифу клиента">
+                <input v-model="priceText[id]" inputmode="decimal" placeholder="По тарифу ученика">
               </label>
               <p v-if="invalidPrice" class="alert" role="alert">Проверьте стоимость занятия.</p>
             </template>
@@ -519,7 +520,7 @@ function createClient() {
         </button>
         <button type="button" class="secondary" @click="close">{{ original.returnTo ? 'Назад' : 'Закрыть' }}</button>
         <button class="primary" :disabled="busy || !teacher || invalidLesson || !!seriesError || invalidPrice">
-          {{ original.id ? 'Сохранить' : creatingSeries ? 'Создать серию' : isLesson ? 'Записать' : 'Добавить' }}
+          {{ original.id ? 'Сохранить' : creatingSeries ? '+ серия' : '+ запись' }}
         </button>
       </div>
     </template>

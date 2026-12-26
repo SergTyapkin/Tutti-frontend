@@ -273,7 +273,7 @@ function selected(column, index) {
           </button>
         </div>
         <button v-if="state.can('calendar.write')" class="primary new-booking" @click="state.open('booking')">
-          <Plus /> <span>Запись</span>
+          <Plus /> <span>запись</span>
         </button>
       </div>
     </header>

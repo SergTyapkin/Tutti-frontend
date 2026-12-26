@@ -81,7 +81,7 @@ function continueBooking() {
 <template>
   <section v-if="created" class="form">
     <h3>Приглашение для {{ created.name }}</h3>
-    <p class="muted">Передайте клиенту ссылку или QR-код для активации кабинета.</p>
+    <p class="muted">Передайте ученику ссылку или QR-код для активации кабинета.</p>
     <ShareLink :url="created.invitation" />
     <button class="primary" @click="continueBooking">Продолжить запись</button>
   </section>
@@ -142,7 +142,7 @@ function continueBooking() {
         class="primary"
         :disabled="busy || !name || (includeBalance && !topUp) || (!!lessonPrice && parseMoney(lessonPrice) === null)"
       >
-        {{ client.id ? 'Сохранить' : 'Создать' }}
+        {{ client.id ? 'Сохранить' : '+ ученик' }}
       </button>
     </div>
   </form>

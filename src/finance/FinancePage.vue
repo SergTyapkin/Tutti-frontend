@@ -6,6 +6,7 @@ import { useSubmission } from '../shared/useSubmission.js'
 import { balanceLabels, formatMoney, moneyInput, parseMoney } from '../shared/money.js'
 import { formatDay } from '../shared/time.js'
 import { newId } from '../shared/id.js'
+import ActionIcon from '../shared/ActionIcon.vue'
 
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
@@ -14,6 +15,15 @@ const month = ref(state.today.slice(0, 7))
 const tab = ref('overview')
 const months = ref([])
 const expenses = ref([])
+const manualIncome = ref([])
+const incomeDraft = ref(null)
+const deletingIncome = ref(null)
+const entryDraft = ref(null)
+const entryValues = ref(null)
+const expenseSections = computed(() => [
+  { title: 'Регулярные', rows: expenses.value.filter(item => item.recurring) },
+  { title: 'Разовые', rows: expenses.value.filter(item => !item.recurring) },
+])
 const payrollTotal = ref(0)
 const entries = ref([])
 const expenseHistory = ref([])
@@ -42,6 +52,7 @@ async function loadOverview() {
   const result = await state.request('/finance?month=' + date.value)
   months.value = result.months
   expenses.value = result.expenses
+  manualIncome.value = result.manual_income || []
   payrollTotal.value = result.payroll_total
 }
 
@@ -71,10 +82,17 @@ onMounted(() => {
 })
 
 function changeMonth(event) {
-  if (!event.target.value) return
-  month.value = event.target.value
+  selectMonth(event.target.value)
+}
+
+function selectMonth(value) {
+  if (!value) return
+  month.value = value
   expense.value = null
   deleting.value = null
+  incomeDraft.value = null
+  deletingIncome.value = null
+  entryDraft.value = null
   choose(tab.value)
 }
 
@@ -103,6 +121,53 @@ function removeExpense(item) {
     await state.request('/finance/expenses/' + item.id + '?version=' + item.version, { method: 'DELETE' })
     deleting.value = null
     await loadOverview()
+  })
+}
+
+function editIncome(item) {
+  incomeDraft.value = item
+    ? { ...item, amountText: moneyInput(item.amount) }
+    : { id: newId(), title: '', amountText: '' }
+}
+
+function saveIncome() {
+  const { id, title, amountText, version } = incomeDraft.value
+  const amount = parseMoney(amountText)
+  if (!amount || !title.trim()) return
+  submit(async () => {
+    await state.request('/finance/income/' + id, {
+      method: 'PUT',
+      body: { month: date.value, title, amount, version },
+    })
+    incomeDraft.value = null
+    await loadOverview()
+  })
+}
+
+function removeIncome(item) {
+  submit(async () => {
+    await state.request('/finance/income/' + item.id + '?version=' + item.version, { method: 'DELETE' })
+    deletingIncome.value = null
+    await loadOverview()
+  })
+}
+
+function editEntry(item) {
+  entryValues.value = null
+  entryDraft.value = item
+}
+
+function saveEntry() {
+  if (!entryValues.value) return
+  const { client_id: clientId, id, version } = entryDraft.value
+  const { amount, quantity, price, misses, excluded_from_income } = entryValues.value
+  submit(async () => {
+    await state.request('/clients/' + clientId + '/top-ups/' + id, {
+      method: 'PUT',
+      body: { amount, quantity, price, misses, excluded_from_income, version },
+    })
+    entryDraft.value = null
+    await loadHistory()
   })
 }
 
@@ -145,11 +210,13 @@ function timestamp(value) {
   <section class="page finance-page">
     <header class="page-header"><h1>Финансы</h1></header>
     <p v-if="!allowed" class="muted">У вас нет доступа к финансам.</p>
-    <div v-else class="form">
+    <RouterLink v-if="!allowed && state.can('payroll.manage')" class="secondary" to="/finance/payroll">Зарплаты</RouterLink>
+    <div v-if="allowed" class="form">
       <div class="tabs">
         <button :class="{ chosen: tab === 'overview' }" :disabled="busy" @click="choose('overview')">Доходы и расходы</button>
         <button :class="{ chosen: tab === 'history' }" :disabled="busy" @click="choose('history')">История операций</button>
         <button :class="{ chosen: tab === 'plans' }" :disabled="busy" @click="choose('plans')">Абонементы</button>
+        <RouterLink v-if="state.can('payroll.manage')" class="link" to="/finance/payroll">Зарплаты</RouterLink>
       </div>
       <label v-if="tab !== 'plans'" class="finance-month">Месяц
         <input
@@ -186,7 +253,11 @@ function timestamp(value) {
             </thead>
             <tbody>
               <tr v-for="item in months" :key="item.month">
-                <th scope="row">{{ formatDay(item.month, { month: 'long', year: 'numeric' }) }}</th>
+                <th scope="row">
+                  <button class="link" :disabled="busy" @click="selectMonth(item.month.slice(0, 7))">
+                    {{ formatDay(item.month, { month: 'long', year: 'numeric' }) }}
+                  </button>
+                </th>
                 <td>{{ item.sales?.trial_booked ?? 0 }}</td>
                 <td>{{ item.sales?.trial_attended ?? 0 }}</td>
                 <td>{{ item.sales?.trial_converted ?? 0 }}</td>
@@ -198,8 +269,49 @@ function timestamp(value) {
           </table>
         </div>
         <div class="finance-heading">
+          <h2>Доходы вручную</h2>
+          <button class="secondary" :disabled="busy || month > state.today.slice(0, 7)" @click="editIncome(null)">+ доход</button>
+        </div>
+        <p class="muted">Пополнения и продажи автоматически учитываются по истории операций.</p>
+        <form v-if="incomeDraft" class="form finance-editor" @submit.prevent="saveIncome">
+          <label>Название <input v-model.trim="incomeDraft.title" maxlength="120" required></label>
+          <label>Сумма, ₽ <input v-model="incomeDraft.amountText" inputmode="decimal" required></label>
+          <div class="actions">
+            <button type="button" class="secondary" @click="incomeDraft = null">Отмена</button>
+            <button class="primary" :disabled="busy || !parseMoney(incomeDraft.amountText)">
+              {{ incomeDraft.version ? 'Сохранить' : '+ доход' }}
+            </button>
+          </div>
+        </form>
+        <ul v-if="manualIncome.length" class="results">
+          <li v-for="item in manualIncome" :key="item.id" class="money-row">
+            <span>{{ item.title }}</span>
+            <strong>{{ formatMoney(item.amount) }}</strong>
+            <div class="money-actions">
+              <template v-if="deletingIncome === item.id">
+                <button class="link" @click="deletingIncome = null">Отмена</button>
+                <ActionIcon
+                  remove
+                  label="Подтвердить удаление дохода"
+                  :disabled="busy"
+                  @click="removeIncome(item)"
+                />
+              </template>
+              <template v-else>
+                <ActionIcon label="Изменить доход" :disabled="busy" @click="editIncome(item)" />
+                <ActionIcon
+                  remove
+                  label="Удалить доход"
+                  :disabled="busy"
+                  @click="deletingIncome = item.id"
+                />
+              </template>
+            </div>
+          </li>
+        </ul>
+        <div class="finance-heading">
           <h2>Расходы</h2>
-          <button class="secondary" :disabled="busy" @click="edit(null)">Добавить расход</button>
+          <button class="secondary" :disabled="busy" @click="edit(null)">+ расход</button>
         </div>
         <p v-if="total.planned" class="muted">Запланировано {{ formatMoney(total.planned) }}</p>
         <form v-if="expense" class="form finance-editor" @submit.prevent="saveExpense">
@@ -209,29 +321,63 @@ function timestamp(value) {
           <label class="inline"><input v-model="expense.paid" type="checkbox"> Учтён в расходах</label>
           <div class="actions">
             <button type="button" class="secondary" @click="expense = null">Отмена</button>
-            <button class="primary" :disabled="busy || !parseMoney(expense.amountText)">Сохранить</button>
+            <button class="primary" :disabled="busy || !parseMoney(expense.amountText)">{{ expense.id ? 'Сохранить' : '+ расход' }}</button>
           </div>
         </form>
-        <ul class="results">
-          <li v-for="item in expenses" :key="item.id" class="result finance-item">
-            <span>
-              {{ item.title }}<small>{{ item.source === 'payroll' ? 'Выплата зарплаты' : item.recurring ? 'Регулярный' : 'Разовый' }} · {{ item.paid ? 'Учтён' : 'Запланирован' }}</small>
-            </span>
-            <strong>{{ formatMoney(item.amount) }}</strong>
-            <template v-if="deleting === item.id">
-              <button class="link" @click="deleting = null">Отмена</button>
-              <button class="link" :disabled="busy" @click="removeExpense(item)">Да, удалить</button>
-            </template>
-            <template v-else-if="item.source !== 'payroll'">
-              <button class="link" :disabled="busy" @click="edit(item)">Изменить</button>
-              <button class="link" :disabled="busy" @click="deleting = item.id">Удалить</button>
-            </template>
-          </li>
-        </ul>
+        <section v-for="section in expenseSections" :key="section.title" class="form">
+          <h3>{{ section.title }}</h3>
+          <p v-if="!section.rows.length" class="muted">Расходов за месяц нет.</p>
+          <div v-else role="table" :aria-label="section.title + ' расходы'">
+            <div class="money-row muted" role="row">
+              <span role="columnheader">Название</span>
+              <strong role="columnheader">Сумма</strong>
+              <span role="columnheader" aria-label="Действия" />
+            </div>
+            <div
+              v-for="item in section.rows"
+              :key="item.id"
+              class="money-row"
+              role="row"
+            >
+              <span role="cell">
+                {{ item.title }}
+                <small class="muted">{{ item.paid ? 'Учтён' : 'Запланирован' }}</small>
+              </span>
+              <strong role="cell">{{ formatMoney(item.amount) }}</strong>
+              <div class="money-actions" role="cell">
+                <template v-if="deleting === item.id">
+                  <button class="link" @click="deleting = null">Отмена</button>
+                  <ActionIcon
+                    remove
+                    label="Подтвердить удаление расхода"
+                    :disabled="busy"
+                    @click="removeExpense(item)"
+                  />
+                </template>
+                <template v-else-if="item.source !== 'payroll'">
+                  <ActionIcon label="Изменить расход" :disabled="busy" @click="edit(item)" />
+                  <ActionIcon
+                    remove
+                    label="Удалить расход"
+                    :disabled="busy"
+                    @click="deleting = item.id"
+                  />
+                </template>
+              </div>
+            </div>
+          </div>
+        </section>
         <p v-if="payrollTotal && !state.can('payroll.manage')" class="muted">Выплаты зарплат · {{ formatMoney(payrollTotal) }}</p>
-        <p v-if="!expenses.length && !payrollTotal && !busy" class="muted">Расходов за месяц нет.</p>
       </template>
       <template v-else-if="tab === 'history'">
+        <form v-if="entryDraft" class="form finance-editor" @submit.prevent="saveEntry">
+          <h3>{{ entryDraft.client }} · {{ balanceLabels[entryDraft.kind] }}</h3>
+          <BalanceFields :key="entryDraft.id" v-model="entryValues" :initial="entryDraft" />
+          <div class="actions">
+            <button type="button" class="secondary" @click="entryDraft = null">Отмена</button>
+            <button class="primary" :disabled="busy || !entryValues">Сохранить</button>
+          </div>
+        </form>
         <ul class="results">
           <li v-for="item in entries" :key="item.id" class="result finance-item">
             <span>
@@ -242,6 +388,12 @@ function timestamp(value) {
             </span>
             <strong v-if="item.amount">{{ formatMoney(item.amount) }}</strong>
             <small v-if="item.misses">Пропуски {{ item.misses }}</small>
+            <ActionIcon
+              v-if="item.kind === 'top_up' && state.scope('balances.write') === 'organization'"
+              label="Изменить пополнение"
+              :disabled="busy"
+              @click="editEntry(item)"
+            />
           </li>
         </ul>
         <button
@@ -284,7 +436,7 @@ function timestamp(value) {
       <template v-else-if="tab === 'plans'">
         <div class="finance-heading">
           <h2>Шаблоны абонементов</h2>
-          <button class="secondary" :disabled="busy" @click="openPlan()">Новый абонемент</button>
+          <button class="secondary" :disabled="busy" @click="openPlan()">+ абонемент</button>
         </div>
         <form v-if="showPlan" class="form finance-editor" @submit.prevent="savePlan">
           <label>Название<input v-model="plan.name" required maxlength="120"></label>
@@ -303,14 +455,14 @@ function timestamp(value) {
           />
           <div class="actions">
             <button type="button" class="secondary" @click="showPlan = false">Отмена</button>
-            <button class="primary" :disabled="busy || !planValid">{{ planSource ? 'Сохранить' : 'Создать' }}</button>
+            <button class="primary" :disabled="busy || !planValid">{{ planSource ? 'Сохранить' : '+ абонемент' }}</button>
           </div>
         </form>
         <ul class="results">
           <li v-for="item in plans" :key="item.id" class="result finance-item">
             <span>{{ item.name }}<small>{{ item.days }} дн. · занятия {{ item.quantity }} · пропуски {{ item.misses }}</small></span>
             <strong>{{ formatMoney(item.amount) }}</strong>
-            <button class="link" :disabled="busy" @click="openPlan(item)">Изменить</button>
+            <ActionIcon label="Изменить шаблон абонемента" :disabled="busy" @click="openPlan(item)" />
             <button class="link" :disabled="busy" @click="archivePlan(item)">В архив</button>
           </li>
         </ul>
@@ -320,6 +472,29 @@ function timestamp(value) {
 </template>
 
 <style lang="stylus" scoped>
+.money-row
+  display grid
+  grid-template-columns minmax(0, 1fr) clamp(70px, 22%, 150px) 76px
+  align-items center
+  gap 8px
+  padding-block 6px
+  border-bottom 1px solid var(--line)
+
+  span
+    overflow-wrap anywhere
+
+  small
+    display block
+
+  strong
+    text-align right
+    font-variant-numeric tabular-nums
+
+.money-actions
+  display flex
+  justify-content flex-end
+  align-items center
+
 .sales-table
   overflow auto
 

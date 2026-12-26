@@ -1,5 +1,5 @@
 <script setup>
-import { CalendarDays, UsersRound, ContactRound, Settings, ChartNoAxesColumn, WalletCards, Phone } from '@lucide/vue'
+import { CalendarDays, UsersRound, ContactRound, Settings, ChartNoAxesColumn, Phone } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 
 const state = useWorkspace()
@@ -27,20 +27,13 @@ const state = useWorkspace()
     </RouterLink>
     <RouterLink to="/team" class="nav-link" title="Команда"><UsersRound /><span>Команда</span></RouterLink>
     <RouterLink
-      v-if="state.can('finance.manage')"
-      to="/finance"
+      v-if="state.can('finance.manage') || state.can('payroll.manage')"
+      :to="state.can('finance.manage') ? '/finance' : '/finance/payroll'"
+      :class="{ 'router-link-active': $route.name === 'payroll' }"
       class="nav-link"
       title="Финансы"
     >
       <ChartNoAxesColumn /><span>Финансы</span>
-    </RouterLink>
-    <RouterLink
-      v-if="state.can('payroll.manage')"
-      to="/payroll"
-      class="nav-link"
-      title="Зарплаты"
-    >
-      <WalletCards /><span>Зарплаты</span>
     </RouterLink>
     <RouterLink to="/settings" class="nav-link settings-link" title="Настройки"><Settings /><span>Настройки</span></RouterLink>
   </nav>

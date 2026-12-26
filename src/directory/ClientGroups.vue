@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useSubmission } from '../shared/useSubmission.js'
 import { useWorkspace } from '../workspace.js'
-import { groupLabel } from './clientGroups.js'
+import ActionIcon from '../shared/ActionIcon.vue'
 
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
@@ -51,7 +51,7 @@ function remove(item) {
   <div class="form">
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <form v-if="draft" class="form" @submit.prevent="save">
-      <label>Найти клиента <input v-model="search" type="search"></label>
+      <label>Найти ученика <input v-model="search" type="search"></label>
       <fieldset class="participant-list">
         <legend>Участники · {{ draft.clients.length }}</legend>
         <label v-for="person in clients" :key="person.id" class="inline">
@@ -68,7 +68,7 @@ function remove(item) {
         >
           Отмена
         </button>
-        <button class="primary" :disabled="busy || draft.clients.length < 2">Сохранить группу</button>
+        <button class="primary" :disabled="busy || draft.clients.length < 2">{{ draft.id ? 'Сохранить' : '+ группа' }}</button>
       </div>
     </form>
     <template v-else>
@@ -78,21 +78,32 @@ function remove(item) {
         :disabled="busy"
         @click="edit(null)"
       >
-        Новая группа
+        + группа
       </button>
       <p v-if="!busy && !groups.length" class="muted">Сохранённых групп пока нет.</p>
       <ul class="results">
-        <li v-for="item in groups" :key="item.id" class="form">
-          <strong>{{ groupLabel(item, state.client) }}</strong>
+        <li v-for="item in groups" :key="item.id" class="group-row">
+          <ul class="form">
+            <li v-for="id in item.clients" :key="id">{{ state.client(id)?.name || 'Ученик' }}</li>
+          </ul>
           <div class="actions">
             <template v-if="deleting === item.id">
               <button class="secondary" @click="deleting = null">Отмена</button>
-              <button class="danger" :disabled="busy" @click="remove(item)">Удалить группу</button>
+              <ActionIcon
+                remove
+                label="Подтвердить удаление группы"
+                :disabled="busy"
+                @click="remove(item)"
+              />
             </template>
             <template v-else>
-              <button v-if="state.can('calendar.write')" class="link" @click="state.open('booking', { client_ids: item.clients })">Записать</button>
-              <button v-if="state.can('clients.write')" class="link" @click="edit(item)">Изменить</button>
-              <button v-if="state.can('clients.write')" class="link" @click="deleting = item.id">Удалить</button>
+              <ActionIcon v-if="state.can('clients.write')" label="Изменить группу" @click="edit(item)" />
+              <ActionIcon
+                v-if="state.can('clients.write')"
+                remove
+                label="Удалить группу"
+                @click="deleting = item.id"
+              />
             </template>
           </div>
         </li>
@@ -100,3 +111,19 @@ function remove(item) {
     </template>
   </div>
 </template>
+
+<style lang="stylus" scoped>
+.group-row
+  display grid
+  grid-template-columns minmax(0, 1fr) auto
+  align-items start
+  gap 12px
+  padding-block 10px
+  border-bottom 1px solid var(--line)
+
+  ul
+    list-style none
+    padding 0
+    margin 0
+    gap 4px
+</style>

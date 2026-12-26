@@ -15,7 +15,7 @@ const state = useWorkspace()
           <SlidersHorizontal /> Должности и доступы
         </button>
         <button class="primary" @click="state.open('newEmployee')">
-          <Plus /> Сотрудник
+          <Plus /> сотрудник
         </button>
       </div>
     </header>

@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { Check, Pencil, ShieldCheck } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
@@ -138,14 +139,11 @@ function disconnect(provider) {
       <NotificationSettings />
       <form class="form" @submit.prevent="updatePassword">
         <h2>Безопасность</h2>
-        <button
+        <ActionIcon
           v-if="!changingPassword"
-          type="button"
-          class="secondary"
+          label="Изменить пароль"
           @click="changingPassword = true"
-        >
-          Изменить пароль
-        </button>
+        />
         <div v-else class="form password-editor">
           <label>Текущий пароль<input
             v-model="current"
@@ -170,7 +168,7 @@ function disconnect(provider) {
           ></label>
           <div class="actions">
             <button type="button" class="secondary" @click="changingPassword = false">Отмена</button>
-            <button class="primary" :disabled="busy">Изменить пароль</button>
+            <button class="primary" :disabled="busy">Сохранить</button>
           </div>
         </div>
       </form>

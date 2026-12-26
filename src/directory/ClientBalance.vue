@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { nextTick, onMounted, ref } from 'vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import BalanceFields from './BalanceFields.vue'
@@ -175,9 +176,7 @@ function saveCorrection() {
               <button class="primary" :disabled="busy || editingMembership.expires_on <= item.starts_on">Сохранить</button>
             </div>
           </form>
-          <button v-else-if="state.can('balances.write')" class="link" @click="editingMembership = { ...item }">
-            Изменить абонемент
-          </button>
+          <ActionIcon v-else-if="state.can('balances.write')" label="Изменить абонемент" @click="editingMembership = { ...item }" />
           <p>До {{ formatDay(item.expires_on, { dateStyle: 'medium' }) }}, остаток {{ formatMoney(item.amount) }} · пропуски {{ item.misses }}</p>
           <small v-for="freezeItem in item.freezes" :key="freezeItem.started_on" class="muted">
             Заморозка с {{ formatDay(freezeItem.started_on) }}

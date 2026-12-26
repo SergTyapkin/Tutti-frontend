@@ -22,7 +22,7 @@ const state = useWorkspace()
       </RouterView>
       <RouterLink v-else class="link" to="/cabinet">Открыть кабинет</RouterLink>
     </main>
-    <nav class="client-nav" aria-label="Кабинет клиента">
+    <nav class="client-nav" aria-label="Кабинет ученика">
       <RouterLink to="/cabinet"><House :size="19" /> Главная</RouterLink>
       <RouterLink to="/cabinet/book"><CalendarDays :size="19" /> Записаться</RouterLink>
       <RouterLink to="/cabinet/profile"><UserRound :size="19" /> Профиль</RouterLink>

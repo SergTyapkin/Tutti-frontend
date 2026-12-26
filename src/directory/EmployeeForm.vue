@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
@@ -168,7 +169,7 @@ function save() {
         v-model="form.position_id"
         label="Должность"
         :options="options"
-        :action="state.can('positions.manage') ? 'Создать должность' : ''"
+        :action="state.can('positions.manage') ? '+ должность' : ''"
         @action="createPosition"
       />
     </div>
@@ -215,14 +216,11 @@ function save() {
                       v-model:closes="shift.closes"
                       :label="`${label}, интервал ${index + 1}`"
                     />
-                    <button
-                      type="button"
-                      class="link"
-                      :aria-label="`Удалить интервал ${index + 1}, ${label}`"
+                    <ActionIcon
+                      remove
+                      :label="`Удалить интервал ${index + 1}, ${label}`"
                       @click="removeShift(number, shift.id)"
-                    >
-                      Удалить
-                    </button>
+                    />
                   </div>
                 </TransitionGroup>
                 <p
@@ -232,7 +230,7 @@ function save() {
                 >
                   Проверьте время в пределах 08:00–23:00 и отсутствие пересечений.
                 </p>
-                <button type="button" class="link" @click="addShift(number)">+ Добавить интервал</button>
+                <button type="button" class="link" @click="addShift(number)">+ интервал</button>
               </div>
             </Transition>
           </div>
@@ -255,20 +253,18 @@ function save() {
             >
               Отмена
             </button>
-            <button
-              type="button"
-              class="danger"
+            <ActionIcon
+              remove
+              label="Подтвердить удаление интервалов"
               @click="confirmRemoveDay"
-            >
-              Удалить интервалы
-            </button>
+            />
           </div>
         </div>
       </div>
     </Transition>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <button class="primary" :disabled="busy || !form.position_id || !!invalidBooking">
-      {{ original.id ? 'Сохранить' : 'Создать приглашение' }}
+      {{ original.id ? 'Сохранить' : '+ сотрудник' }}
     </button>
     <button
       v-if="original.id && !original.active"

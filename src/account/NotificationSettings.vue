@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import { useWorkspace } from '../workspace.js'
@@ -94,7 +95,7 @@ function timestamp(value) {
               >
             </label>
             <ChoiceMenu v-model="item.unit" label="Единица времени" :options="units" />
-            <button type="button" class="link" @click="reminders.splice(position, 1)">Удалить</button>
+            <ActionIcon remove label="Удалить напоминание" @click="reminders.splice(position, 1)" />
           </div>
         </TransitionGroup>
         <button
@@ -103,7 +104,7 @@ function timestamp(value) {
           :disabled="reminders.length >= 12"
           @click="reminders.push({ id: ++index, value: 1, unit: '60' })"
         >
-          + Добавить напоминание
+          + напоминание
         </button>
         <p v-if="invalidReminders" class="muted">Укажите срок от минуты до 30 дней.</p>
       </template>

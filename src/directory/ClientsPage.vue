@@ -54,7 +54,7 @@ function sortState(field) {
       <h1>Ученики</h1>
       <div class="actions">
         <button class="secondary" @click="state.open('clientGroups')">Группы</button>
-        <button v-if="state.can('clients.write')" class="primary" @click="state.open('client')"><Plus /> Клиент</button>
+        <button v-if="state.can('clients.write')" class="primary" @click="state.open('client')"><Plus /> ученик</button>
       </div>
     </header>
     <div class="tabs">
@@ -71,7 +71,7 @@ function sortState(field) {
       <Search /><input
         v-model="search"
         type="search"
-        aria-label="Фильтр клиентов"
+        aria-label="Фильтр учеников"
         placeholder="Поиск по всем полям"
       >
     </label>
@@ -100,7 +100,7 @@ function sortState(field) {
         </tr>
       </tbody>
     </table>
-    <p v-if="!clients.length" class="empty">Клиентов не найдено</p>
+    <p v-if="!clients.length" class="empty">Учеников не найдено</p>
   </section>
-  <p v-else class="empty">У вас нет доступа к клиентам</p>
+  <p v-else class="empty">У вас нет доступа к ученикам</p>
 </template>

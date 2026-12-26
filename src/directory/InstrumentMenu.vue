@@ -109,7 +109,7 @@ function position(event) {
         />
         <button
           type="button"
-          aria-label="Добавить предмет"
+          aria-label="+ предмет"
           :disabled="busy || !text.trim()"
           @click="add"
         >

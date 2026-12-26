@@ -1,4 +1,5 @@
 <script setup>
+import ActionIcon from '../shared/ActionIcon.vue'
 import { onMounted, ref } from 'vue'
 import { ArrowRight, CalendarDays } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
@@ -184,7 +185,8 @@ function saveReview(item) {
               <div v-else class="form client-lesson">
                 <small v-if="item.review">Ваша оценка · {{ item.review.rating }} из 5</small>
                 <p v-if="item.review?.comment">{{ item.review.comment }}</p>
-                <button class="link" @click="editReview(item)">{{ item.review ? 'Изменить отзыв' : 'Оставить отзыв' }}</button>
+                <ActionIcon v-if="item.review" label="Изменить отзыв" @click="editReview(item)" />
+                <button v-else class="link" @click="editReview(item)">+ отзыв</button>
               </div>
             </template>
           </li>

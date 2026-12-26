@@ -21,7 +21,7 @@ function save() {
   <form v-if="policy" class="form" @submit.prevent="save">
     <label class="inline">
       <input v-model="policy.cancel_enabled" type="checkbox">
-      Клиенты могут отменять свои записи
+      Ученики могут отменять свои записи
     </label>
     <label v-if="policy.cancel_enabled">Не позднее чем за столько часов до занятия
       <input
@@ -34,7 +34,7 @@ function save() {
     </label>
     <label class="inline">
       <input v-model="policy.move_enabled" type="checkbox">
-      Клиенты могут переносить свои записи
+      Ученики могут переносить свои записи
     </label>
     <label v-if="policy.move_enabled">Не позднее чем за столько часов до занятия
       <input

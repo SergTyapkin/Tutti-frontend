@@ -42,17 +42,23 @@ function switchEmployee() {
     <p>{{ data.position }}</p>
     <p v-if="data.instruments.length">{{ data.instruments.join(' · ') }}</p>
     <p v-if="!data.active" class="muted">Ожидает активации</p>
-    <button v-if="data.editable" class="secondary" @click="state.open('editEmployee', data)">
-      <Pencil /> Изменить данные
+    <button
+      v-if="data.editable"
+      class="icon"
+      aria-label="Изменить данные сотрудника"
+      title="Изменить данные сотрудника"
+      @click="state.open('editEmployee', data)"
+    >
+      <Pencil />
     </button>
     <button v-if="data.active && data.editable" class="secondary" @click="state.open('leave', { employee: data })">
       <CalendarOff /> Отпуска сотрудника
     </button>
     <p v-if="data.manager_id" class="muted">Прямой руководитель · {{ state.employee(data.manager_id)?.name }}</p>
     <button v-if="data.active && data.bookable && state.can('calendar.write')" class="primary" @click="state.open('booking', { employee_id: data.id })">
-      Записать клиента
+      Записать ученика
     </button>
-    <button v-if="data.active" class="secondary" @click="state.open('task', { assignee_id: data.id })">Назначить задачу</button>
+    <button v-if="data.active" class="secondary" @click="state.open('task', { assignee_id: data.id })">+ задача</button>
     <button v-if="data.active" class="secondary" @click="state.showEmployeeTasks(data.id)">Задачи сотрудника</button>
     <button v-if="state.can('payroll.manage')" class="secondary" @click="state.open('employeePayroll', data)">
       Настроить зарплату

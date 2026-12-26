@@ -103,7 +103,7 @@ function save() {
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <div class="actions">
       <button type="button" class="secondary" @click="state.close()">Закрыть</button>
-      <button v-if="editable" class="primary" :disabled="busy || !form.title">{{ original.id ? 'Сохранить' : 'Добавить' }}</button>
+      <button v-if="editable" class="primary" :disabled="busy || !form.title">{{ original.id ? 'Сохранить' : '+ задача' }}</button>
     </div>
   </form>
 </template>

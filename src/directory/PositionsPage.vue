@@ -12,8 +12,8 @@ const { submit, error, busy } = useSubmission()
 const rows = ref([])
 const canEdit = state.can('positions.manage')
 const rights = [
-  ['clients.read', 'Просмотр клиентов'],
-  ['clients.write', 'Изменение клиентов'],
+  ['clients.read', 'Просмотр учеников'],
+  ['clients.write', 'Изменение учеников'],
   ['calendar.write', 'Записи в календаре'],
   ['tasks.manage', 'Изменение всех задач'],
   ['team.manage', 'Команда и лимиты'],
@@ -105,7 +105,7 @@ function save(row) {
         :disabled="rows.some(row => !row.id)"
         @click="addRow"
       >
-        <Plus /> Новая должность
+        <Plus /> должность
       </button>
     </header>
     <button v-if="state.employeeDraft" class="link" @click="restoreForm()">Вернуться к сотруднику</button>

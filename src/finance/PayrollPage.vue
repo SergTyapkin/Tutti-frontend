@@ -198,7 +198,10 @@ function pay() {
 
 <template>
   <section class="page payroll-page">
-    <header v-if="!employeeCard" class="page-header"><h1>Зарплаты</h1></header>
+    <header v-if="!employeeCard" class="page-header">
+      <h1>Финансы · Зарплаты</h1>
+      <RouterLink v-if="state.can('finance.manage')" class="secondary" to="/finance">Доходы и расходы</RouterLink>
+    </header>
     <p v-if="!allowed" class="muted">У вас нет доступа к зарплатам.</p>
     <div v-else class="form">
       <label class="month-field">Месяц

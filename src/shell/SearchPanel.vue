@@ -31,18 +31,18 @@ const results = computed(() => {
     { name: 'Мой аккаунт', action: () => state.navigate('/account') },
     { name: 'Настройки', action: () => state.navigate('/settings') },
     { name: 'Команда', action: () => state.navigate('/team') },
-    { name: 'Добавить задачу', action: () => state.open('task') },
+    { name: '+ задача', action: () => state.open('task') },
   ]
   if (state.can('clients.read')) commands.push({ name: 'Ученики', action: () => state.navigate('/clients') })
-  if (state.can('clients.write')) commands.push({ name: 'Создать клиента', action: () => state.open('client') })
-  if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
+  if (state.can('clients.write')) commands.push({ name: '+ ученик', action: () => state.open('client') })
+  if (state.can('calendar.write')) commands.push({ name: '+ запись', action: () => state.open('booking') })
   if (state.can('finance.manage')) commands.push({ name: 'Финансы', action: () => state.navigate('/finance') })
   if (state.can('payroll.manage')) commands.push({ name: 'Зарплаты', action: () => state.navigate('/payroll') })
   if (state.can('team.manage')) {
     commands.push(
       { name: 'Должности и доступы', action: () => state.navigate('/positions') },
       { name: 'Лимиты занятий', action: () => state.open('capacity') },
-      { name: 'Добавить сотрудника', action: () => state.open('newEmployee') },
+      { name: '+ сотрудник', action: () => state.open('newEmployee') },
     )
   }
 
@@ -53,7 +53,7 @@ const results = computed(() => {
       name: person.name, detail: person.position, action: () => state.open('employee', person),
     })),
     ...state.clients.map(person => ({
-      name: person.name, detail: 'Клиент', keywords: [person.phone, person.keywords, person.comment].filter(Boolean).join(' '), action: () => state.open('clientInfo', person),
+      name: person.name, detail: 'Ученик', keywords: [person.phone, person.keywords, person.comment].filter(Boolean).join(' '), action: () => state.open('clientInfo', person),
     })),
     ...state.tasks.map(task => ({
       name: task.title, detail: 'Задача', keywords: task.description, action: () => state.open('task', task),
@@ -109,7 +109,7 @@ async function showBooking(result) {
         </template>
       </dl>
       <section v-if="!client.active && state.can('clients.write')" class="form">
-        <h3>Кабинет клиента</h3>
+        <h3>Кабинет ученика</h3>
         <ShareLink v-if="invitation" :key="invitation" :url="invitation" />
         <button class="secondary" :disabled="invitationRequest.busy.value" @click="issueInvitation">
           {{ invitation ? 'Заменить ссылку' : 'Выпустить ссылку приглашения' }}
@@ -118,8 +118,14 @@ async function showBooking(result) {
       </section>
       <ClientBalance v-if="state.can('balances.read')" :client="client" />
       <ClientSeriesPauses v-if="state.can('calendar.write')" :client-id="client.id" />
-      <button v-if="state.can('clients.write')" class="secondary" @click="state.open('editClient', client)">
-        <Pencil /> Изменить клиента
+      <button
+        v-if="state.can('clients.write')"
+        class="icon"
+        aria-label="Изменить ученика"
+        title="Изменить ученика"
+        @click="state.open('editClient', client)"
+      >
+        <Pencil />
       </button>
       <button v-if="state.can('calendar.write')" class="primary" @click="state.open('booking', { client_ids: [client.id] })">
         <CalendarDays /> Записать на занятие
@@ -132,7 +138,7 @@ async function showBooking(result) {
       autofocus
       type="search"
       aria-label="Поиск по Tutti"
-      placeholder="Клиент, педагог, задача или раздел"
+      placeholder="Ученик, педагог, задача или раздел"
       maxlength="120"
     >
     <div class="results">
@@ -158,7 +164,7 @@ async function showBooking(result) {
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
       <p v-else-if="pending" class="muted">Загрузка…</p>
       <p v-else-if="!bookings.length && (client || !results.length)" class="muted">
-        {{ client ? 'У клиента пока нет записей' : 'Ничего не найдено' }}
+        {{ client ? 'У ученика пока нет записей' : 'Ничего не найдено' }}
       </p>
     </div>
   </div>

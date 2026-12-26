@@ -47,7 +47,7 @@ function reset() {
     <form class="form" @submit.prevent="save(name, color, true)">
       <label>Новое направление <input v-model.trim="name" maxlength="120" required></label>
       <SubjectColorSelect v-model="color" label="Цвет нового направления" :disabled="busy" />
-      <button class="primary" :disabled="busy || !name">Добавить направление</button>
+      <button class="primary" :disabled="busy || !name">+ направление</button>
     </form>
   </section>
 </template>

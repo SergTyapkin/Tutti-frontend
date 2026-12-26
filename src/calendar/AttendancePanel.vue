@@ -106,7 +106,7 @@ function remind() {
       :disabled="busy"
       @click="remind"
     >
-      Добавить в мои задачи
+      + задача
     </button>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
   </section>
