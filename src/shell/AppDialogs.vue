@@ -2,6 +2,7 @@
 import { defineAsyncComponent, onMounted, useTemplateRef } from 'vue'
 import { X } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
+import ActionIcon from '../shared/ActionIcon.vue'
 import BookingForm from '../calendar/BookingForm.vue'
 import LeaveDialog from '../calendar/LeaveDialog.vue'
 import SeriesDialog from '../calendar/SeriesDialog.vue'
@@ -23,6 +24,7 @@ import SubjectSettings from '../account/SubjectSettings.vue'
 const state = useWorkspace()
 const PayrollPage = defineAsyncComponent(() => import('../finance/PayrollPage.vue'))
 const dialog = useTemplateRef('dialog')
+const dialogContent = useTemplateRef('dialogContent')
 const { type, data } = state.modal
 const dialogs = {
   booking: [data.id ? 'Запись' : 'Новая запись', BookingForm],
@@ -61,9 +63,49 @@ onMounted(() => dialog.value.showModal())
     @cancel.prevent="state.close()"
   >
     <header v-if="type !== 'booking'">
-      <h2 id="modal-heading">{{ title }}</h2>
+      <div class="dialog-heading">
+        <h2 id="modal-heading">{{ title }}</h2>
+        <button
+          v-if="type === 'clientGroups' && state.can('clients.write')"
+          type="button"
+          class="secondary add-group"
+          :disabled="!dialogContent || dialogContent.addDisabled"
+          @click="dialogContent.addGroup()"
+        >
+          + группа
+        </button>
+        <ActionIcon
+          v-if="type === 'employee' && data.editable"
+          label="Изменить данные сотрудника"
+          @click="state.open('editEmployee', data)"
+        />
+        <ActionIcon
+          v-if="type === 'clientInfo' && state.can('clients.write')"
+          label="Изменить ученика"
+          @click="state.open('editClient', data)"
+        />
+      </div>
       <button aria-label="Закрыть" class="icon" @click="state.close()"><X /></button>
     </header>
-    <component :is="component" />
+    <component :is="component" ref="dialogContent" />
   </dialog>
 </template>
+
+<style lang="stylus" scoped>
+.dialog-heading
+  display flex
+  align-items center
+  gap 8px
+  min-width 0
+
+  h2
+    overflow-wrap anywhere
+
+  button
+    flex none
+
+  .add-group
+    min-height 28px
+    padding 3px 8px
+    font-size 12px
+</style>

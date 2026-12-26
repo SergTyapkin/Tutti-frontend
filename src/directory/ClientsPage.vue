@@ -21,7 +21,7 @@ const sections = [
   { value: 'all', label: 'Все' },
   { value: 'active', label: 'Активные' },
   { value: 'needs_booking', label: 'Надо записать' },
-  { value: 'inactive', label: 'Не ходят, баланс закончился' },
+  { value: 'inactive', label: 'Баланс закончился' },
 ]
 const collator = new Intl.Collator('ru', { sensitivity: 'base' })
 const clients = computed(() => {

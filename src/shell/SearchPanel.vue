@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ChevronRight, CalendarDays, Pencil } from '@lucide/vue'
+import { ChevronRight, CalendarDays } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { errorText } from '../shared/api.js'
 import { formatDay, shortTime } from '../shared/time.js'
@@ -118,15 +118,6 @@ async function showBooking(result) {
       </section>
       <ClientBalance v-if="state.can('balances.read')" :client="client" />
       <ClientSeriesPauses v-if="state.can('calendar.write')" :client-id="client.id" />
-      <button
-        v-if="state.can('clients.write')"
-        class="icon"
-        aria-label="Изменить ученика"
-        title="Изменить ученика"
-        @click="state.open('editClient', client)"
-      >
-        <Pencil />
-      </button>
       <button v-if="state.can('calendar.write')" class="primary" @click="state.open('booking', { client_ids: [client.id] })">
         <CalendarDays /> Записать на занятие
       </button>

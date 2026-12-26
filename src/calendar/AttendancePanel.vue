@@ -1,20 +1,21 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { Check, Settings } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { formatMoney, moneyInput, parseMoney } from '../shared/money.js'
 
 const props = defineProps({ booking: { type: Object, required: true } })
+const emit = defineEmits(['saved', 'completed', 'saving'])
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
 const people = ref([])
 const ready = ref(false)
 const version = ref(props.booking.version)
+const priceEditor = ref(null)
+const savingPerson = ref(null)
 const canPrice = computed(() => state.can('prices.manage'))
 const missing = computed(() => people.value.some(person => !person.savedStatus))
-const invalidPrice = computed(() => people.value.some(person =>
-  person.priceText.trim() && parseMoney(person.priceText) === null,
-))
 const options = [
   { value: 'attended', label: 'Пришёл' },
   { value: 'missed', label: 'Пропустил' },
@@ -22,35 +23,72 @@ const options = [
 ]
 const path = '/appointments/' + props.booking.id
 
-function populate(data) {
+function displayedPrice(person) {
+  return person.price_override && person.price != null ? moneyInput(person.price) : ''
+}
+
+function populate(data, savedId = null) {
+  const previous = new Map(people.value.map(person => [person.client_id, person]))
   version.value = data.version
-  people.value = data.participants.map(person => ({
-    ...person,
-    savedStatus: person.status,
-    priceText: person.price == null ? '' : moneyInput(person.price),
-  }))
+  people.value = data.participants.map(person => {
+    const draft = previous.get(person.client_id)
+    const hasDraft = person.client_id !== savedId && draft && draft.priceText !== displayedPrice(draft)
+    return {
+      ...person,
+      savedStatus: person.status,
+      priceText: hasDraft ? draft.priceText : displayedPrice(person),
+    }
+  })
   ready.value = true
 }
 
-onMounted(() => submit(async () => {
+async function load() {
   populate(await state.request(path + '/attendance'))
-}))
+}
 
-function save() {
+onMounted(() => submit(load))
+
+function invalidPrice(person) {
+  return canPrice.value && !!person.priceText.trim() && parseMoney(person.priceText) === null
+}
+
+function changedPrice(person) {
+  const price = canPrice.value ? parseMoney(person.priceText) : null
+  return price != null && price !== person.price ? price : null
+}
+
+function save(person, status) {
+  if (!status || busy.value || invalidPrice(person)) return
+  const price = changedPrice(person)
+  if (status === person.savedStatus && price === null) return
+
+  const mark = { client_id: person.client_id, status, ...(price !== null && { price }) }
+  const previousVersion = version.value
+  const wasIncomplete = missing.value
   submit(async () => {
-    const participants = people.value.filter(person => person.status).map(person => ({
-      client_id: person.client_id,
-      status: person.status,
-      ...(canPrice.value && person.priceText.trim() && parseMoney(person.priceText) !== person.price
-        ? { price: parseMoney(person.priceText) }
-        : {}),
-    }))
-    const result = await state.request(path + '/attendance', {
-      method: 'PUT',
-      body: { version: version.value, participants },
-    })
-    populate(result)
-    await state.load()
+    savingPerson.value = person.client_id
+    person.status = status
+    emit('saving', true)
+    try {
+      const result = await state.request(path + '/attendance', {
+        method: 'PUT',
+        body: { version: previousVersion, participants: [mark] },
+      })
+      populate(result, person.client_id)
+      emit('saved', { previousVersion, version: result.version, mark, pending: missing.value })
+      if (wasIncomplete && !missing.value) emit('completed')
+      if (state.session) void state.load()
+    } catch (reason) {
+      person.status = person.savedStatus
+      if (reason.status === 409) {
+        // Fetch the current version for the next attempt and retain unsaved price drafts.
+        await load().catch(() => {})
+      }
+      throw reason
+    } finally {
+      savingPerson.value = null
+      emit('saving', false)
+    }
   })
 }
 
@@ -64,41 +102,71 @@ function remind() {
 </script>
 
 <template>
-  <section class="attendance form" :class="{ 'has-missing': missing }">
-    <h3>Посещаемость</h3>
+  <section class="attendance form" :class="{ 'has-missing': ready ? missing : booking.attendance_pending }">
+    <h3>Посещение</h3>
     <p v-if="!ready && busy" class="muted">Загрузка…</p>
     <fieldset v-for="person in people" :key="person.client_id" class="attendance-person">
       <legend>{{ person.name }}</legend>
-      <div class="attendance-options">
-        <label v-for="option in options" :key="option.value" :data-status="option.value">
-          <input
-            v-model="person.status"
-            type="radio"
-            :name="person.client_id"
-            :value="option.value"
-            class="sr-only"
-          >
-          {{ option.label }}
-        </label>
+      <div class="attendance-controls">
+        <div class="attendance-options">
+          <label v-for="option in options" :key="option.value" :data-status="option.value">
+            <input
+              type="radio"
+              :name="person.client_id"
+              :value="option.value"
+              :checked="person.status === option.value"
+              :disabled="busy || invalidPrice(person)"
+              class="sr-only"
+              @change="save(person, option.value)"
+            >
+            {{ option.label }}
+          </label>
+        </div>
+        <button
+          v-if="canPrice"
+          type="button"
+          class="icon"
+          :aria-label="'Цена занятия · ' + person.name"
+          title="Цена за это занятие"
+          :aria-expanded="priceEditor === person.client_id"
+          :aria-controls="'attendance-price-' + person.client_id"
+          :disabled="busy"
+          @click="priceEditor = priceEditor === person.client_id ? null : person.client_id"
+        >
+          <Settings :size="17" />
+        </button>
       </div>
-      <details v-if="canPrice" class="attendance-price">
-        <summary>Дополнительно</summary>
-        <label>Цена, ₽
-          <input v-model="person.priceText" inputmode="decimal" placeholder="Указать цену">
-        </label>
-      </details>
-      <small v-if="person.misses" class="muted">Списан пропуск</small>
+      <Transition name="fade">
+        <div v-if="canPrice && priceEditor === person.client_id" :id="'attendance-price-' + person.client_id">
+          <div class="attendance-price">
+            <input
+              v-model="person.priceText"
+              inputmode="decimal"
+              placeholder="Указать цену за это занятие"
+              aria-label="Указать цену за это занятие"
+              :aria-invalid="invalidPrice(person)"
+              :disabled="busy"
+              @keydown.enter.prevent.stop="save(person, person.savedStatus)"
+            >
+            <button
+              v-if="person.savedStatus && changedPrice(person) !== null"
+              type="button"
+              class="icon"
+              aria-label="Сохранить цену занятия"
+              title="Сохранить цену занятия"
+              :disabled="busy"
+              @click="save(person, person.savedStatus)"
+            >
+              <Check :size="17" />
+            </button>
+          </div>
+        </div>
+      </Transition>
+      <small v-if="invalidPrice(person)" class="alert" role="alert">Укажите корректную цену.</small>
+      <small v-if="savingPerson === person.client_id" class="muted" role="status">Сохранение…</small>
+      <small v-else-if="person.misses" class="muted">Списан пропуск</small>
       <small v-else-if="person.charged" class="muted">Списано {{ formatMoney(person.charged) }}</small>
     </fieldset>
-    <button
-      v-if="ready"
-      type="button"
-      class="primary"
-      :disabled="busy || invalidPrice || !people.some(person => person.status)"
-      @click="save"
-    >
-      Сохранить посещаемость
-    </button>
     <button
       v-if="missing"
       type="button"
@@ -125,8 +193,15 @@ function remind() {
 .attendance-person > legend
   margin-bottom 5px
 
+.attendance-controls
+  display flex
+  align-items center
+  gap 6px
+
 .attendance-options
   display grid
+  flex 1
+  min-width 0
   grid-template-columns repeat(3, minmax(0, 1fr))
   border 1px solid var(--line)
   border-radius 8px
@@ -160,11 +235,19 @@ function remind() {
       outline 2px solid var(--accent)
       outline-offset -2px
 
-.attendance-price
-  font-size 12px
-  margin-top 5px
-  color var(--muted)
+    &:has(:disabled)
+      cursor default
 
-  summary
-    cursor pointer
+.attendance-price
+  display flex
+  align-items center
+  gap 6px
+  margin-top 5px
+
+  input
+    min-width 0
+    flex 1
+
+  button
+    color var(--success)
 </style>

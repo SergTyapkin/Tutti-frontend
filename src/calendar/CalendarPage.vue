@@ -354,7 +354,7 @@ function selected(column, index) {
               '--subject-color': subjectSwatch(subjectColor(item.instrument, state.subjects)),
             }"
             :disabled="!state.can('calendar.write')"
-            :title="[participantNames(item).join(', '), item.subject, hasPassed(item) && item.attendance_pending && 'Отметить посещаемость'].filter(Boolean).join(' · ')"
+            :title="[participantNames(item).join(', '), item.subject, hasPassed(item) && item.attendance_pending && 'Отметить посещение'].filter(Boolean).join(' · ')"
             @click="state.open('booking', { ...item, finished: hasPassed(item) })"
           >
             <span class="lesson-time">

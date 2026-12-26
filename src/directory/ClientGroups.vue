@@ -13,6 +13,13 @@ const search = ref('')
 const clients = computed(() => state.clients.filter(person =>
   person.name.toLowerCase().includes(search.value.trim().toLowerCase()),
 ))
+const addDisabled = computed(() => busy.value || draft.value !== null)
+
+function addGroup() {
+  if (!addDisabled.value) edit(null)
+}
+
+defineExpose({ addDisabled, addGroup })
 
 async function load() {
   groups.value = await state.request('/client-groups')
@@ -72,14 +79,6 @@ function remove(item) {
       </div>
     </form>
     <template v-else>
-      <button
-        v-if="state.can('clients.write')"
-        class="secondary"
-        :disabled="busy"
-        @click="edit(null)"
-      >
-        + группа
-      </button>
       <p v-if="!busy && !groups.length" class="muted">Сохранённых групп пока нет.</p>
       <ul class="results">
         <li v-for="item in groups" :key="item.id" class="group-row">

@@ -18,6 +18,10 @@ import { MAX_OCCURRENCES, MAX_SERIES_DAYS, recurrenceDates, weekday } from './re
 const state = useWorkspace()
 const { busy, error, submit } = useSubmission()
 const original = state.modal.data
+const modalKey = state.modal.key
+const bookingVersion = ref(original.version)
+const attendancePending = ref(original.attendance_pending)
+const attendanceSaving = ref(false)
 const kinds = [
   { value: 'lesson', label: 'Занятие' },
   { value: 'break', label: 'Перерыв' },
@@ -185,11 +189,11 @@ function save(confirmInsufficient = false) {
       } else if (original.series_id && seriesScope.value !== 'single') {
         await state.request('/appointment-series/' + original.series_id, {
           method: 'PUT',
-          body: { occurrence_id: original.id, version: original.version, scope: seriesScope.value, booking: body },
+          body: { occurrence_id: original.id, version: bookingVersion.value, scope: seriesScope.value, booking: body },
         })
       } else {
         const path = original.id ? '/appointments/' + original.id : '/appointments'
-        if (original.id) body.version = original.version
+        if (original.id) body.version = bookingVersion.value
         await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
       }
     } catch (reason) {
@@ -216,10 +220,10 @@ function remove() {
     if (original.series_id && seriesScope.value !== 'single') {
       await state.request('/appointment-series/' + original.series_id + '/cancel', {
         method: 'POST',
-        body: { occurrence_id: original.id, version: original.version, scope: seriesScope.value },
+        body: { occurrence_id: original.id, version: bookingVersion.value, scope: seriesScope.value },
       })
     } else {
-      await state.request('/appointments/' + original.id + '?version=' + original.version, { method: 'DELETE' })
+      await state.request('/appointments/' + original.id + '?version=' + bookingVersion.value, { method: 'DELETE' })
     }
     await finish()
   })
@@ -228,11 +232,35 @@ function remove() {
 function setTrial(value) {
   submit(async () => {
     const updated = await state.request('/appointments/' + original.id + '/trial', {
-      method: 'PUT', body: { value, version: original.version },
+      method: 'PUT', body: { value, version: bookingVersion.value },
     })
-    state.open('booking', { ...original, ...updated })
+    if (state.modal?.key === modalKey) {
+      state.open('booking', {
+        ...original,
+        ...updated,
+        attendance_pending: attendancePending.value,
+        prices: Object.fromEntries(Object.entries(priceText).map(([id, value]) => [id, parseMoney(value)])),
+      })
+    }
     await state.load(form.day)
   })
+}
+
+function updateAttendance({ previousVersion, version, mark, pending }) {
+  const entry = state.calendar?.appointments.find(item => item.id === original.id)
+  if (entry && entry.version <= version) {
+    entry.attendance_pending = pending
+    entry.version = version
+    if (mark.price !== undefined) entry.prices[mark.client_id] = mark.price
+  }
+  if (state.modal?.key !== modalKey) return
+  if (bookingVersion.value === previousVersion) bookingVersion.value = version
+  attendancePending.value = pending
+  if (mark.price !== undefined) priceText[mark.client_id] = moneyInput(mark.price)
+}
+
+function completeAttendance() {
+  if (state.modal?.key === modalKey) close()
 }
 
 function close() {
@@ -257,17 +285,26 @@ function createClient() {
 <template>
   <form class="form booking-form" @submit.prevent="save()">
     <header class="booking-header">
-      <h2 id="modal-heading">
-        {{ original.id ? 'Запись' : 'Новая запись' }} —
-        <ChoiceMenu
-          v-if="!finishedLesson"
-          v-model="form.kind"
-          label="Тип записи"
-          :options="kinds"
-          compact
+      <div class="booking-title">
+        <h2 id="modal-heading">
+          <template v-if="finishedLesson">{{ original.subject || 'Занятие' }}</template>
+          <template v-else>
+            {{ original.id ? 'Запись' : 'Новая запись' }} —
+            <ChoiceMenu
+              v-model="form.kind"
+              label="Тип записи"
+              :options="kinds"
+              compact
+            />
+          </template>
+        </h2>
+        <ActionIcon
+          v-if="finishedLesson && !editingHistory"
+          label="Изменить занятие"
+          :disabled="busy || attendanceSaving"
+          @click="editingHistory = true"
         />
-        <template v-else>Занятие</template>
-      </h2>
+      </div>
       <button
         type="button"
         class="icon"
@@ -278,17 +315,22 @@ function createClient() {
       </button>
     </header>
     <template v-if="finishedLesson && !editingHistory">
+      <AttendancePanel
+        :booking="original"
+        @saving="attendanceSaving = $event"
+        @saved="updateAttendance"
+        @completed="completeAttendance"
+      />
       <label class="inline">
         <input
           type="checkbox"
           :checked="original.trial"
-          :disabled="busy"
+          :disabled="busy || attendanceSaving"
           @change="setTrial($event.target.checked)"
         >
         <span class="trial-label">Пробное занятие</span>
       </label>
-      <p>{{ original.subject }} · {{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
-      <ActionIcon label="Изменить занятие" @click="editingHistory = true" />
+      <p>{{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
       <button
         v-if="original.series_id"
         type="button"
@@ -297,7 +339,6 @@ function createClient() {
       >
         Посмотреть всю серию
       </button>
-      <AttendancePanel :booking="original" />
       <LessonReviews
         v-if="original.employee_id === state.session.employee.id || state.can('team.manage')"
         :booking-id="original.id"

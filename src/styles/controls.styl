@@ -114,11 +114,18 @@
     transform translateY(-4px) scale(.99)
 
 .booking-header
+  .booking-title
+    display flex
+    align-items center
+    gap 6px
+    min-width 0
+
   h2
     display flex
     flex-wrap wrap
     align-items center
     gap 6px
+    overflow-wrap anywhere
 
   .choice-trigger
     color var(--accent-ink)
