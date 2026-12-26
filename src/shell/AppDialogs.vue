@@ -63,27 +63,32 @@ onMounted(() => dialog.value.showModal())
     @cancel.prevent="state.close()"
   >
     <header v-if="type !== 'booking'">
-      <div class="dialog-heading">
-        <h2 id="modal-heading">{{ title }}</h2>
-        <button
-          v-if="type === 'clientGroups' && state.can('clients.write')"
-          type="button"
-          class="secondary add-group"
-          :disabled="!dialogContent || dialogContent.addDisabled"
-          @click="dialogContent.addGroup()"
-        >
-          + группа
-        </button>
-        <ActionIcon
-          v-if="type === 'employee' && data.editable"
-          label="Изменить данные сотрудника"
-          @click="state.open('editEmployee', data)"
-        />
-        <ActionIcon
-          v-if="type === 'clientInfo' && state.can('clients.write')"
-          label="Изменить ученика"
-          @click="state.open('editClient', data)"
-        />
+      <div class="dialog-identity">
+        <div class="dialog-heading">
+          <h2 id="modal-heading">{{ title }}</h2>
+          <button
+            v-if="type === 'clientGroups' && state.can('clients.write')"
+            type="button"
+            class="secondary add-group"
+            :disabled="!dialogContent || dialogContent.addDisabled"
+            @click="dialogContent.addGroup()"
+          >
+            + группа
+          </button>
+          <ActionIcon
+            v-if="type === 'employee' && data.editable"
+            label="Изменить данные сотрудника"
+            @click="state.open('editEmployee', data)"
+          />
+          <ActionIcon
+            v-if="type === 'clientInfo' && state.can('clients.write')"
+            label="Изменить ученика"
+            @click="state.open('editClient', data)"
+          />
+        </div>
+        <a v-if="type === 'clientInfo' && data.phone" :href="'tel:' + data.phone" class="dialog-phone">
+          {{ data.phone }}
+        </a>
       </div>
       <button aria-label="Закрыть" class="icon" @click="state.close()"><X /></button>
     </header>
@@ -92,6 +97,18 @@ onMounted(() => dialog.value.showModal())
 </template>
 
 <style lang="stylus" scoped>
+.dialog-identity
+  display grid
+  justify-items start
+  min-width 0
+
+.dialog-phone
+  color var(--muted)
+  font-variant-numeric tabular-nums
+
+  &:hover, &:focus-visible
+    color var(--text)
+
 .dialog-heading
   display flex
   align-items center

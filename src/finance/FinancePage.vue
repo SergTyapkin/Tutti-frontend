@@ -424,6 +424,7 @@ function timestamp(value) {
                 {{ item.client }} · {{ item.name }}
                 <small>До {{ formatDay(item.expires_on) }} · пропуски {{ item.misses }}</small>
                 <small v-if="item.returned_on">Возвращён и закрыт · {{ formatDay(item.returned_on) }}</small>
+                <small v-if="item.deleted_on">Удалён из карточки · {{ formatDay(item.deleted_on) }}</small>
               </span>
               <strong>{{ formatExactMoney(item.amount) }}</strong>
             </li>

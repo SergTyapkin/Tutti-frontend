@@ -3,27 +3,22 @@ import { computed, ref, watch } from 'vue'
 import { ChevronRight, CalendarDays } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { errorText } from '../shared/api.js'
-import { formatDay, shortTime } from '../shared/time.js'
 import ClientBalance from '../directory/ClientBalance.vue'
 import ClientSeriesPauses from '../directory/ClientSeriesPauses.vue'
-import ShareLink from '../shared/ShareLink.vue'
-import { useSubmission } from '../shared/useSubmission.js'
+import ClientInvitation from '../directory/ClientInvitation.vue'
+import DisclosurePanel from '../shared/DisclosurePanel.vue'
+import AppointmentResults from '../calendar/AppointmentResults.vue'
 
 const state = useWorkspace()
 const client = state.modal.type === 'clientInfo' ? state.modal.data : null
-const invitation = ref(client?.invitation || '')
-const invitationRequest = useSubmission()
+const canInvite = computed(() => client && !client.active && state.can('clients.write'))
+const canReadBalance = computed(() => state.can('balances.read'))
+const canManageCalendar = computed(() => state.can('calendar.write'))
+const moreOpen = ref(Boolean(client?.invitation))
 const text = ref('')
 const error = ref('')
 const bookings = ref([])
 const pending = ref(false)
-
-function issueInvitation() {
-  invitationRequest.submit(async () => {
-    const result = await state.request('/clients/' + client.id + '/invite', { method: 'POST' })
-    invitation.value = result.invitation
-  })
-}
 
 const results = computed(() => {
   const commands = [
@@ -101,39 +96,41 @@ async function showBooking(result) {
 <template>
   <div class="form">
     <template v-if="client">
-      <dl class="card-fields">
-        <dt>Имя и фамилия</dt><dd>{{ client.name }}</dd>
-        <dt>Телефон</dt><dd>{{ client.phone || 'Не указан' }}</dd>
-        <template v-if="state.can('team.manage') && client.comment">
-          <dt>Комментарий для администраторов</dt><dd class="client-comment">{{ client.comment }}</dd>
+      <p v-if="state.can('team.manage') && client.comment" class="client-comment">{{ client.comment }}</p>
+      <component :is="canReadBalance ? ClientBalance : 'section'" class="form" v-bind="canReadBalance ? { client } : {}">
+        <section class="form">
+          <h3>Занятия</h3>
+          <button v-if="canManageCalendar" class="primary" @click="state.open('booking', { client_ids: [client.id] })">
+            <CalendarDays /> Записать на занятие
+          </button>
+          <AppointmentResults
+            :bookings="bookings"
+            :error="error"
+            :pending="pending"
+            empty-text="У ученика пока нет записей"
+            @open="showBooking"
+          />
+        </section>
+        <template v-if="canReadBalance && (canInvite || canManageCalendar)" #additional>
+          <ClientInvitation v-if="canInvite" :client="client" />
+          <ClientSeriesPauses v-if="canManageCalendar" :client-id="client.id" />
         </template>
-      </dl>
-      <section v-if="!client.active && state.can('clients.write')" class="form">
-        <h3>Кабинет ученика</h3>
-        <ShareLink v-if="invitation" :key="invitation" :url="invitation" />
-        <button class="secondary" :disabled="invitationRequest.busy.value" @click="issueInvitation">
-          {{ invitation ? 'Заменить ссылку' : 'Выпустить ссылку приглашения' }}
-        </button>
-        <p v-if="invitationRequest.error.value" class="alert" role="alert">{{ invitationRequest.error.value }}</p>
-      </section>
-      <ClientBalance v-if="state.can('balances.read')" :client="client" />
-      <ClientSeriesPauses v-if="state.can('calendar.write')" :client-id="client.id" />
-      <button v-if="state.can('calendar.write')" class="primary" @click="state.open('booking', { client_ids: [client.id] })">
-        <CalendarDays /> Записать на занятие
-      </button>
-      <h3>Занятия</h3>
+      </component>
+      <DisclosurePanel v-if="!canReadBalance && (canInvite || canManageCalendar)" v-model="moreOpen" label="Дополнительно">
+        <ClientInvitation v-if="canInvite" :client="client" />
+        <ClientSeriesPauses v-if="canManageCalendar" :client-id="client.id" />
+      </DisclosurePanel>
     </template>
-    <input
-      v-else
-      v-model="text"
-      autofocus
-      type="search"
-      aria-label="Поиск по Tutti"
-      placeholder="Ученик, педагог, задача или раздел"
-      maxlength="120"
-    >
-    <div class="results">
-      <template v-if="!client">
+    <template v-else>
+      <input
+        v-model="text"
+        autofocus
+        type="search"
+        aria-label="Поиск по Tutti"
+        placeholder="Ученик, педагог, задача или раздел"
+        maxlength="120"
+      >
+      <div v-if="results.length" class="results">
         <button
           v-for="(item, index) in results"
           :key="index"
@@ -142,21 +139,15 @@ async function showBooking(result) {
         >
           {{ item.name }} <small>{{ item.detail }}</small><ChevronRight :size="16" />
         </button>
-      </template>
-      <button
-        v-for="item in bookings"
-        :key="item.id"
-        class="result"
-        @click="showBooking(item)"
-      >
-        <span>{{ item.subject }}<small>{{ state.employee(item.employee_id)?.name }}</small></span>
-        <small>{{ formatDay(item.day) }}, {{ shortTime(item.start) }}</small><ChevronRight :size="16" />
-      </button>
-      <p v-if="error" class="alert" role="alert">{{ error }}</p>
-      <p v-else-if="pending" class="muted">Загрузка…</p>
-      <p v-else-if="!bookings.length && (client || !results.length)" class="muted">
-        {{ client ? 'У ученика пока нет записей' : 'Ничего не найдено' }}
-      </p>
-    </div>
+      </div>
+      <AppointmentResults
+        v-if="bookings.length || error || pending || !results.length"
+        :bookings="bookings"
+        :error="error"
+        :pending="pending"
+        :empty-text="results.length ? '' : 'Ничего не найдено'"
+        @open="showBooking"
+      />
+    </template>
   </div>
 </template>

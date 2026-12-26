@@ -6,6 +6,10 @@ import { changeDay, formatDay } from '../shared/time.js'
 const props = defineProps({
   today: { type: String, required: true },
   periods: { type: Array, default: () => [] },
+  label: { type: String, default: 'Даты отпуска' },
+  minDate: { type: String, default: '' },
+  initialHint: { type: String, default: 'Выберите первый и последний день отпуска.' },
+  endHint: { type: String, default: 'Выберите последний день.' },
   disabled: Boolean,
 })
 const range = defineModel({ type: Object, required: true })
@@ -40,7 +44,7 @@ function overlapsLeave(first, last = first) {
 
 <template>
   <fieldset class="range-picker" :disabled="disabled">
-    <legend>Даты отпуска</legend>
+    <legend>{{ label }}</legend>
     <header>
       <strong aria-live="polite">{{ formatDay(month, { month: 'long', year: 'numeric' }) }}</strong>
       <button
@@ -67,7 +71,7 @@ function overlapsLeave(first, last = first) {
         :key="day"
         type="button"
         :aria-label="overlapsLeave(day) ? day + ', отпуск' : day"
-        :disabled="overlapsLeave(day)"
+        :disabled="day < minDate || overlapsLeave(day)"
         :aria-pressed="day === range.first_day || day === range.last_day"
         :class="{
           outside: day.slice(0, 7) !== month.slice(0, 7),
@@ -86,9 +90,9 @@ function overlapsLeave(first, last = first) {
         {{ formatDay(range.first_day) }} — {{ formatDay(range.last_day) }}
       </template>
       <template v-else-if="range.first_day">
-        С {{ formatDay(range.first_day) }}. Выберите последний день.
+        С {{ formatDay(range.first_day) }}. {{ endHint }}
       </template>
-      <template v-else>Выберите первый и последний день отпуска.</template>
+      <template v-else>{{ initialHint }}</template>
     </p>
   </fieldset>
 </template>

@@ -1,9 +1,11 @@
 <script setup>
+import { computed, nextTick, onMounted, ref } from 'vue'
 import ActionIcon from '../shared/ActionIcon.vue'
-import { nextTick, onMounted, ref } from 'vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
+import DisclosurePanel from '../shared/DisclosurePanel.vue'
 import BalanceFields from './BalanceFields.vue'
-import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import MembershipCard from './MembershipCard.vue'
+import DateRangePicker from '../calendar/DateRangePicker.vue'
 import { newId } from '../shared/id.js'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
@@ -15,19 +17,43 @@ const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
 const balance = ref(null)
 const memberships = ref([])
+const oldOpen = ref(false)
+const moreOpen = ref(Boolean(props.client.invitation || props.client.membershipFocus))
 const plans = ref([])
 const offering = ref(false)
 const plan = ref('')
 const exclude = ref(false)
 let saleId = newId()
 const url = '/clients/' + props.client.id
-const statuses = { active: 'Активен', frozen: 'Заморожен', expired: 'Истёк', returned: 'Возвращён и закрыт' }
-const returning = ref(null)
+const canWrite = computed(() => state.can('balances.write'))
+const current = computed(() => memberships.value.filter(item => ['active', 'frozen'].includes(item.status)))
+const old = computed(() => memberships.value.filter(item => !current.value.includes(item)).reverse())
+const lessons = computed(() => current.value.reduce((sum, item) => sum + item.remaining_lessons, 0))
+
 const correction = ref(null)
 const corrected = ref(null)
-const freezing = ref(null)
-const resumeOn = ref('')
-const editingMembership = ref(null)
+const returning = ref(false)
+const returnId = ref('')
+const returnable = computed(() => memberships.value.filter(item => item.status !== 'returned').map(option))
+const freezing = ref(false)
+const freezeId = ref('')
+const range = ref({ first_day: '', last_day: '' })
+const pendingFreezes = computed(() => memberships.value.filter(item => item.status !== 'returned').flatMap(item => {
+  const freeze = item.freezes.find(entry => !entry.resumed_on)
+  return freeze ? [{ item, freeze }] : []
+}))
+const freezable = computed(() => current.value.filter(item => !item.freezes.some(freeze => !freeze.resumed_on)))
+const freezeOptions = computed(() => freezable.value.map(option))
+const validFreeze = computed(() => {
+  const item = freezable.value.find(row => row.id === freezeId.value)
+  return item && range.value.first_day >= state.today
+    && range.value.first_day < item.expires_on
+    && range.value.last_day > range.value.first_day
+})
+
+function option(item) {
+  return { value: item.id, label: item.name, detail: 'До ' + formatDay(item.valid_until || item.expires_on) }
+}
 
 async function load() {
   const [account, subscriptions] = await Promise.all([
@@ -40,11 +66,20 @@ async function load() {
 
 onMounted(() => submit(async () => {
   await load()
-  if (props.client.membershipFocus) {
+  const focus = props.client.membershipFocus
+  if (focus) {
+    oldOpen.value = old.value.some(item => item.id === focus)
     await nextTick()
-    document.getElementById('membership-' + props.client.membershipFocus)?.scrollIntoView({ block: 'center' })
+    document.getElementById('membership-' + focus)?.scrollIntoView({ block: 'center' })
   }
 }))
+
+function refresh() {
+  submit(async () => {
+    await load()
+    await state.load()
+  })
+}
 
 function offer() {
   submit(async () => {
@@ -55,13 +90,6 @@ function offer() {
       detail: formatMoney(item.amount) + ' · ' + item.days + ' дн.',
     }))
     offering.value = true
-  })
-}
-
-function moreEntries() {
-  submit(async () => {
-    const result = await state.request(url + '/balance?offset=' + balance.value.entries.length)
-    balance.value = { ...result, entries: [...balance.value.entries, ...result.entries] }
   })
 }
 
@@ -80,37 +108,52 @@ function sell() {
   })
 }
 
-function freeze(item) {
-  if (item.status === 'active' && freezing.value !== item.id) {
-    freezing.value = item.id
-    resumeOn.value = ''
-    return
-  }
+function chooseFreeze() {
+  freezeId.value = freezeOptions.value.length === 1 ? freezeOptions.value[0].value : ''
+  range.value = { first_day: '', last_day: '' }
+  freezing.value = true
+}
+
+function saveFreeze() {
+  if (!validFreeze.value) return
   submit(async () => {
-    await state.request(url + '/memberships/' + item.id + '/' + (item.status === 'frozen' ? 'resume' : 'freeze'), {
+    await state.request(url + '/memberships/' + freezeId.value + '/freeze', {
       method: 'POST',
-      ...(item.status === 'active' ? { body: { resume_on: resumeOn.value } } : {}),
+      body: { start_on: range.value.first_day, resume_on: range.value.last_day },
     })
-    freezing.value = null
+    freezing.value = false
     await load()
     await state.load()
   })
 }
 
-function saveMembership() {
+function resume(item) {
   submit(async () => {
-    const { id, name, expires_on } = editingMembership.value
-    await state.request(url + '/memberships/' + id, { method: 'PUT', body: { name, expires_on } })
-    editingMembership.value = null
+    await state.request(url + '/memberships/' + item.id + '/resume', { method: 'POST' })
     await load()
+    await state.load()
   })
 }
 
-function returnMembership(item) {
+function chooseReturn() {
+  returnId.value = returnable.value.length === 1 ? returnable.value[0].value : ''
+  returning.value = true
+}
+
+function returnMembership() {
+  if (!returnId.value) return
   submit(async () => {
-    await state.request(url + '/memberships/' + item.id + '/return', { method: 'POST' })
-    returning.value = null
+    await state.request(url + '/memberships/' + returnId.value + '/return', { method: 'POST' })
+    returning.value = false
     await load()
+    await state.load()
+  })
+}
+
+function moreEntries() {
+  submit(async () => {
+    const result = await state.request(url + '/balance?offset=' + balance.value.entries.length)
+    balance.value = { ...result, entries: [...balance.value.entries, ...result.entries] }
   })
 }
 
@@ -127,95 +170,146 @@ function saveCorrection() {
 </script>
 
 <template>
-  <section class="form">
-    <h3>Баланс</h3>
+  <div class="form">
     <template v-if="balance">
-      <dl class="card-fields">
-        <dt>Свободный остаток</dt><dd>{{ formatMoney(balance.amount) }}</dd>
-        <dt>Пропуски</dt><dd>{{ balance.misses }}</dd>
-        <template v-if="balance.price > 0">
-          <dt>Уроков на свободном балансе</dt>
-          <dd>{{ Math.max(0, Math.floor(balance.amount / balance.price)) }}</dd>
-        </template>
-      </dl>
-      <div v-if="state.can('balances.write')" class="actions">
-        <button class="secondary" @click="state.open('topUp', { client, price: balance.price })">Пополнить</button>
-        <button class="secondary" :disabled="busy" @click="offer">Продать абонемент</button>
-      </div>
-      <Transition name="fade">
-        <div v-if="offering" class="form">
-          <ChoiceMenu v-model="plan" label="Абонемент" :options="plans" />
-          <label class="inline"><input v-model="exclude" type="checkbox"> Не учитывать в доходах</label>
-          <div class="actions">
-            <button type="button" class="secondary" @click="offering = false">Отмена</button>
-            <button
-              type="button"
-              class="primary"
-              :disabled="busy || !plan"
-              @click="sell"
-            >
-              Продать
-            </button>
-          </div>
-        </div>
-      </Transition>
-      <template v-if="memberships.length">
-        <h3>Абонементы</h3>
-        <article
-          v-for="item in memberships"
-          :id="'membership-' + item.id"
-          :key="item.id"
-          class="form membership-card"
-        >
-          <strong>{{ item.name }} · {{ statuses[item.status] }}</strong>
-          <form v-if="editingMembership?.id === item.id" class="form" @submit.prevent="saveMembership">
-            <label>Название <input v-model.trim="editingMembership.name" maxlength="120" required></label>
-            <DeadlinePicker :date="editingMembership.expires_on" mode="date" @save="editingMembership.expires_on = $event" />
-            <div class="actions">
-              <button type="button" class="secondary" @click="editingMembership = null">Отмена</button>
-              <button class="primary" :disabled="busy || editingMembership.expires_on <= item.starts_on">Сохранить</button>
-            </div>
-          </form>
-          <ActionIcon v-else-if="state.can('balances.write')" label="Изменить абонемент" @click="editingMembership = { ...item }" />
-          <p>До {{ formatDay(item.expires_on, { dateStyle: 'medium' }) }}, остаток {{ formatMoney(item.amount) }} · пропуски {{ item.misses }}</p>
-          <small v-for="freezeItem in item.freezes" :key="freezeItem.started_on" class="muted">
-            Заморозка с {{ formatDay(freezeItem.started_on) }}
-            {{ freezeItem.resumed_on ? 'до ' + formatDay(freezeItem.resumed_on) : '' }}
-          </small>
+      <section class="form">
+        <h3>Баланс</h3>
+        <dl class="balance-overview">
+          <div><dt>Свободный остаток</dt><dd>{{ formatMoney(balance.amount) }}</dd></div>
+          <div v-if="balance.price != null"><dt>Цена занятия</dt><dd>{{ formatMoney(balance.price) }}</dd></div>
+          <div><dt>Занятий в абонементах</dt><dd>{{ lessons }}</dd></div>
+          <div v-if="balance.misses"><dt>Пропусков</dt><dd>{{ balance.misses }}</dd></div>
+        </dl>
+        <button v-if="canWrite" class="secondary" @click="state.open('topUp', { client, price: balance.price })">
+          Пополнить
+        </button>
+      </section>
+
+      <section class="form">
+        <header class="memberships-heading">
+          <h3>Абонементы</h3>
           <button
-            v-if="state.can('balances.write') && ['active', 'frozen'].includes(item.status) && freezing !== item.id"
+            v-if="canWrite && !offering"
             class="link"
             :disabled="busy"
-            @click="freeze(item)"
+            @click="offer"
           >
-            {{ item.status === 'frozen' ? 'Возобновить' : 'Заморозить' }}
+            Продать абонемент
           </button>
-          <div v-if="freezing === item.id" class="form">
-            <span>Дата разморозки</span>
-            <DeadlinePicker :date="resumeOn" mode="date" @save="resumeOn = $event" />
+        </header>
+        <Transition name="fade">
+          <div v-if="offering" class="form">
+            <ChoiceMenu v-model="plan" label="Абонемент" :options="plans" />
+            <label class="inline"><input v-model="exclude" type="checkbox"> Не учитывать в доходах</label>
             <div class="actions">
-              <button class="secondary" @click="freezing = null">Отмена</button>
-              <button class="primary" :disabled="busy || resumeOn <= state.today" @click="freeze(item)">Подтвердить заморозку</button>
+              <button type="button" class="secondary" @click="offering = false">Отмена</button>
+              <button
+                type="button"
+                class="primary"
+                :disabled="busy || !plan"
+                @click="sell"
+              >
+                Продать
+              </button>
             </div>
           </div>
-          <div v-if="state.can('balances.write') && item.status !== 'returned'" class="actions">
-            <template v-if="returning === item.id">
-              <button class="secondary" :disabled="busy" @click="returning = null">Отмена</button>
-              <button class="danger" :disabled="busy" @click="returnMembership(item)">Подтвердить закрытие</button>
-            </template>
-            <button
-              v-else
-              class="link"
+        </Transition>
+        <p v-if="!current.length" class="muted">Текущих абонементов нет.</p>
+        <MembershipCard
+          v-for="item in current"
+          :key="item.id"
+          :item="item"
+          :client-id="client.id"
+          :editable="canWrite"
+          @changed="refresh"
+        />
+        <DisclosurePanel v-if="old.length" v-model="oldOpen" label="Старые">
+          <MembershipCard
+            v-for="item in old"
+            :key="item.id"
+            :item="item"
+            :client-id="client.id"
+            :editable="canWrite"
+            archived
+            @changed="refresh"
+          />
+        </DisclosurePanel>
+      </section>
+    </template>
+    <p v-else-if="busy" class="muted" role="status">Загрузка баланса…</p>
+    <p v-if="error" class="alert" role="alert">{{ error }}</p>
+
+    <slot />
+
+    <DisclosurePanel v-if="$slots.additional || balance?.entries.length || (canWrite && memberships.length)" v-model="moreOpen" label="Дополнительно">
+      <slot name="additional" />
+
+      <template v-if="canWrite">
+        <div v-for="{ item, freeze } in pendingFreezes" :key="item.id" class="membership-state">
+          <span>
+            {{ item.name }}
+            <small class="muted">
+              {{ item.status === 'frozen' ? 'Заморожен с' : 'Заморозка с' }} {{ formatDay(freeze.started_on) }}
+              <template v-if="freeze.planned_resume_on">до {{ formatDay(freeze.planned_resume_on) }}</template>
+            </small>
+          </span>
+          <button class="link" :disabled="busy" @click="resume(item)">
+            {{ freeze.started_on > state.today ? 'Отменить заморозку' : 'Разморозить' }}
+          </button>
+        </div>
+
+        <Transition name="fade" mode="out-in">
+          <form v-if="freezing" class="form" @submit.prevent="saveFreeze">
+            <ChoiceMenu
+              v-if="freezeOptions.length > 1"
+              v-model="freezeId"
+              label="Абонемент"
+              :options="freezeOptions"
+            />
+            <p v-else class="muted">{{ freezeOptions[0]?.label }}</p>
+            <DateRangePicker
+              v-model="range"
+              :today="state.today"
+              :min-date="state.today"
+              label="Даты заморозки"
+              initial-hint="Выберите начало и дату разморозки."
+              end-hint="Выберите дату разморозки."
               :disabled="busy"
-              @click="returning = item.id"
-            >
-              Отметить возвращённым и закрыть
-            </button>
+            />
+            <div class="actions">
+              <button type="button" class="secondary" @click="freezing = false">Отмена</button>
+              <button class="primary" :disabled="busy || !validFreeze">Заморозить</button>
+            </div>
+          </form>
+          <button
+            v-else-if="freezeOptions.length"
+            type="button"
+            class="secondary"
+            :disabled="busy"
+            @click="chooseFreeze"
+          >
+            Заморозить абонемент
+          </button>
+        </Transition>
+
+        <form v-if="returning" class="form" @submit.prevent="returnMembership">
+          <ChoiceMenu v-model="returnId" label="Абонемент для закрытия" :options="returnable" />
+          <div class="actions">
+            <button type="button" class="secondary" @click="returning = false">Отмена</button>
+            <button class="danger" :disabled="busy || !returnId">Подтвердить закрытие</button>
           </div>
-        </article>
+        </form>
+        <button
+          v-else-if="returnable.length"
+          class="link"
+          :disabled="busy"
+          @click="chooseReturn"
+        >
+          Отметить абонемент возвращённым и закрыть
+        </button>
       </template>
-      <details v-if="balance.entries.length">
-        <summary>История баланса</summary>
+
+      <DisclosurePanel v-if="balance?.entries.length" label="История баланса">
         <ul class="results">
           <li v-for="entry in balance.entries" :key="entry.id" class="result">
             <span>
@@ -224,15 +318,12 @@ function saveCorrection() {
             </span>
             <strong v-if="entry.amount">{{ formatMoney(entry.amount) }}</strong>
             <small v-if="entry.misses">Пропуски {{ entry.misses }}</small>
-            <button
-              v-if="entry.kind === 'top_up' && state.can('balances.write')"
-              type="button"
-              class="link"
+            <ActionIcon
+              v-if="entry.kind === 'top_up' && canWrite"
+              label="Исправить операцию"
               :disabled="busy"
               @click="correction = entry; corrected = null"
-            >
-              Исправить
-            </button>
+            />
           </li>
         </ul>
         <form v-if="correction" class="form" @submit.prevent="saveCorrection">
@@ -251,15 +342,35 @@ function saveCorrection() {
         >
           Показать ещё
         </button>
-      </details>
-    </template>
-    <p v-if="error" class="alert" role="alert">{{ error }}</p>
-  </section>
+      </DisclosurePanel>
+    </DisclosurePanel>
+  </div>
 </template>
 
 <style lang="stylus" scoped>
-.membership-card
-  gap 5px
-  padding 10px 0
-  border-bottom 1px solid var(--line)
+.balance-overview
+  display grid
+  grid-template-columns repeat(auto-fit, minmax(110px, 1fr))
+  gap 10px 14px
+  margin 0
+
+  dt
+    font-size 12px
+    color var(--muted)
+
+  dd
+    margin 3px 0 0
+    font-size 17px
+    font-weight 750
+    font-variant-numeric tabular-nums
+
+.memberships-heading, .membership-state
+  display flex
+  align-items center
+  justify-content space-between
+  flex-wrap wrap
+  gap 8px
+
+.membership-state small
+  display block
 </style>

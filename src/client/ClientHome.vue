@@ -146,7 +146,7 @@ function saveReview(item) {
         <h2>Абонементы</h2>
         <div v-for="item in dashboard.memberships" :key="item.id">
           <strong>{{ item.name }} · {{ membershipStates[item.status] }}</strong>
-          <p>До {{ formatDay(item.expires_on, { dateStyle: 'medium' }) }}</p>
+          <p>До {{ formatDay(item.valid_until || item.expires_on, { dateStyle: 'medium' }) }}</p>
           <p>Остаток {{ formatMoney(item.amount) }} · пропуски {{ item.misses }}</p>
           <p v-if="item.status === 'active'">Уроков в абонементе · {{ item.remaining_lessons }}</p>
         </div>
