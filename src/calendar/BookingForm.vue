@@ -284,7 +284,7 @@ function createClient() {
           :disabled="busy"
           @change="setTrial($event.target.checked)"
         >
-        Пробное занятие
+        <span class="trial-label">Пробное занятие</span>
       </label>
       <p>{{ original.subject }} · {{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
       <button type="button" class="secondary" @click="editingHistory = true">Изменить занятие</button>
@@ -361,7 +361,7 @@ function createClient() {
 
       <label v-if="isLesson" class="inline">
         <input v-model="form.trial" type="checkbox">
-        Пробное занятие
+        <span class="trial-label">Пробное занятие</span>
       </label>
       <fieldset v-if="isLesson && instruments.length" class="instrument-field">
         <legend>Предмет</legend>

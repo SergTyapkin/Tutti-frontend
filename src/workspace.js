@@ -26,6 +26,7 @@ export function provideWorkspace() {
   const state = reactive({
     session: null,
     employees: [],
+    subjects: {},
     clients: [],
     savedTasks: [],
     pendingTasks: new Map(),
@@ -91,6 +92,7 @@ export function provideWorkspace() {
     state.taskFilter = 'mine'
     state.tasksOpen = false
     state.employees = []
+    state.subjects = {}
     state.clients = []
     sessionGeneration += 1
     state.savedTasks = []
@@ -148,11 +150,12 @@ export function provideWorkspace() {
     if (state.calendar?.day !== day) state.calendar = null
 
     try {
-      const [employees, clients, tasks, calendar] = await Promise.all([
+      const [employees, clients, tasks, calendar, subjects] = await Promise.all([
         request('/employees', { signal }),
         state.can('clients.read') ? request('/clients', { signal }) : [],
         request('/tasks', { signal }),
         request('/calendar?day=' + day, { signal }),
+        request('/subjects', { signal }),
       ])
       if (!signal.aborted) {
         const current = new Map(state.savedTasks.map(task => [task.id, task]))
@@ -160,7 +163,7 @@ export function provideWorkspace() {
           const latest = current.get(task.id)
           return latest?.version > task.version ? latest : task
         })
-        Object.assign(state, { employees, clients, calendar })
+        Object.assign(state, { employees, clients, calendar, subjects })
       }
     } catch (error) {
       if (!signal.aborted) state.error = errorText(error)

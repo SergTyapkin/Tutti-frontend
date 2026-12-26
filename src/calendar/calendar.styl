@@ -238,27 +238,9 @@
     font-size 11px
 
 .lane
-  --lesson-bg var(--lesson-orange-bg)
-  --lesson-text var(--lesson-orange-text)
-  --stripe #ff873b
   position relative
   border-left 1px solid var(--line)
   background var(--surface)
-
-  &[data-color='1']
-    --lesson-bg var(--lesson-green-bg)
-    --lesson-text var(--lesson-green-text)
-    --stripe #48af81
-
-  &[data-color='2']
-    --lesson-bg var(--lesson-purple-bg)
-    --lesson-text var(--lesson-purple-text)
-    --stripe #9277dd
-
-  &[data-color='3']
-    --lesson-bg var(--lesson-blue-bg)
-    --lesson-text var(--lesson-blue-text)
-    --stripe #629dd9
 
 .hour
   height var(--hour)
@@ -284,6 +266,9 @@
     background repeating-linear-gradient(135deg, var(--neutral-tint) 0 5px, var(--line) 5px 6px)
 
 .lesson
+  --lesson-bg unquote('light-dark(color-mix(in srgb, var(--subject-color) 16%, #fff), color-mix(in srgb, var(--subject-color) 20%, #21232a))')
+  --lesson-text var(--text)
+  --stripe var(--subject-color)
   position absolute
   left 5px
   right 5px
@@ -309,6 +294,10 @@
     --lesson-bg var(--lesson-other-bg)
     --lesson-text var(--lesson-other-text)
     --stripe #e4b931
+
+  &[data-kind='busy']
+    --lesson-bg var(--neutral-tint)
+    --stripe var(--line)
 
   strong, > span
     max-width 100%
@@ -456,6 +445,16 @@
   &.attendance-pending
     box-shadow inset 0 0 0 1px var(--accent), 0 0 8px #ff78277d
     opacity .84
+
+.trial-label
+  color var(--trial-edge)
+
+.lesson.trial-lesson
+  border-left-color var(--trial-edge)
+  box-shadow inset 7px 0 10px -8px var(--trial-edge)
+
+  &.attendance-pending
+    box-shadow inset 7px 0 10px -8px var(--trial-edge), inset 0 0 0 1px var(--accent), 0 0 8px #ff78277d
 
 .lesson-details
   flex 1

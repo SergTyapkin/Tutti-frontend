@@ -1,4 +1,5 @@
 <script setup>
+import { subjectColor, subjectSwatch } from './subjectColors.js'
 import { openTaskTarget } from '../tasks/openTaskTarget.js'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { CircleCheck, ChevronLeft, ChevronRight, Plus, Repeat2, UserRound } from '@lucide/vue'
@@ -319,7 +320,6 @@ function selected(column, index) {
           v-for="(column, index) in slots.length ? columns : []"
           :key="column.employee_id"
           class="lane"
-          :data-color="index % 4"
         >
           <button
             v-for="(slot, slotIndex) in slots"
@@ -346,9 +346,13 @@ function selected(column, index) {
             :class="{
               short: minutes(item.end) - minutes(item.start) < 50,
               passed: hasPassed(item),
+              'trial-lesson': item.kind === 'lesson' && item.trial,
               'attendance-pending': hasPassed(item) && item.attendance_pending,
             }"
-            :style="rangeStyle(item.start, item.end)"
+            :style="{
+              ...rangeStyle(item.start, item.end),
+              '--subject-color': subjectSwatch(subjectColor(item.instrument, state.subjects)),
+            }"
             :disabled="!state.can('calendar.write')"
             :title="[participantNames(item).join(', '), item.subject, hasPassed(item) && item.attendance_pending && 'Отметить посещаемость'].filter(Boolean).join(' · ')"
             @click="state.open('booking', { ...item, finished: hasPassed(item) })"

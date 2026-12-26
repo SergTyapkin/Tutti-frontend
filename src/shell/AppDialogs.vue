@@ -18,6 +18,7 @@ import SearchPanel from './SearchPanel.vue'
 import PhoneDialog from '../account/PhoneDialog.vue'
 import BookingPolicyForm from '../account/BookingPolicyForm.vue'
 import SkillLevels from '../account/SkillLevels.vue'
+import SubjectSettings from '../account/SubjectSettings.vue'
 
 const state = useWorkspace()
 const PayrollPage = defineAsyncComponent(() => import('../finance/PayrollPage.vue'))
@@ -32,6 +33,7 @@ const dialogs = {
   capacity: ['Лимиты занятий', CapacityForm],
   bookingPolicy: ['Правила самостоятельной записи', BookingPolicyForm],
   skillLevels: ['Уровни подготовки', SkillLevels],
+  subjects: ['Направления занятий', SubjectSettings],
   employeePayroll: ['Зарплата · ' + data.name, PayrollPage],
   client: ['Новый клиент', ClientForm],
   clientGroups: ['Группы клиентов', ClientGroups],

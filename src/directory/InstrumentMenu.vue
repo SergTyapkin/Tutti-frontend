@@ -3,14 +3,25 @@ import { computed, ref, useId } from 'vue'
 import { ChevronDown, Plus } from '@lucide/vue'
 import InstrumentMark from '../calendar/InstrumentMark.vue'
 import { instrumentKey, uniqueInstruments } from '../calendar/instruments.js'
+import { subjectColor } from '../calendar/subjectColors.js'
+import { useWorkspace } from '../workspace.js'
+import { useSubmission } from '../shared/useSubmission.js'
+import SubjectColorSelect from './SubjectColorSelect.vue'
 
 const props = defineProps({ options: { type: Array, required: true } })
 const selected = defineModel({ type: Array, required: true })
+const state = useWorkspace()
+const { submit, busy, error } = useSubmission()
 const id = useId()
 const label = 'Инструменты и предметы преподавания'
 const text = ref('')
 const custom = ref([])
-const names = computed(() => uniqueInstruments([...props.options, ...selected.value, ...custom.value]))
+const color = ref('orange')
+const canColor = computed(() => state.scope('team.manage') === 'organization')
+const names = computed(() => uniqueInstruments([
+  ...Object.values(state.subjects).map(item => item.name),
+  ...props.options, ...selected.value, ...custom.value,
+]))
 const keys = computed(() => new Set(selected.value.map(instrumentKey)))
 
 function toggle(name) {
@@ -20,14 +31,22 @@ function toggle(name) {
     : [...selected.value, name]
 }
 
+async function updateColor(name, color) {
+  state.subjects = await state.request('/subjects', { method: 'PUT', body: { name, color } })
+}
+
 function add() {
   const entry = text.value.trim()
   if (!entry || entry.length > 120) return
 
-  const name = names.value.find(item => instrumentKey(item) === instrumentKey(entry)) ?? entry
-  selected.value = uniqueInstruments([...selected.value, name])
-  custom.value = uniqueInstruments([...custom.value, name])
-  text.value = ''
+  const existing = names.value.find(item => instrumentKey(item) === instrumentKey(entry))
+  const name = existing ?? entry
+  submit(async () => {
+    if (!existing && canColor.value) await updateColor(name, color.value)
+    selected.value = uniqueInstruments([...selected.value, name])
+    custom.value = uniqueInstruments([...custom.value, name])
+    text.value = ''
+  })
 }
 
 function position(event) {
@@ -60,11 +79,20 @@ function position(event) {
       popover="auto"
       @beforetoggle="position"
     >
-      <label v-for="name in names" :key="instrumentKey(name)" class="inline">
-        <input type="checkbox" :checked="keys.has(instrumentKey(name))" @change="toggle(name)">
-        <InstrumentMark :name="name" aria-hidden="true" />
-        <span>{{ name }}</span>
-      </label>
+      <div v-for="name in names" :key="instrumentKey(name)" class="subject-row">
+        <label class="inline">
+          <input type="checkbox" :checked="keys.has(instrumentKey(name))" @change="toggle(name)">
+          <InstrumentMark :name="name" aria-hidden="true" />
+          <span>{{ name }}</span>
+        </label>
+        <SubjectColorSelect
+          v-if="canColor"
+          :model-value="subjectColor(name, state.subjects)"
+          :label="'Цвет · ' + name"
+          :disabled="busy"
+          @update:model-value="submit(() => updateColor(name, $event))"
+        />
+      </div>
       <div class="add-instrument">
         <input
           v-model="text"
@@ -73,15 +101,22 @@ function position(event) {
           maxlength="120"
           @keydown.enter.prevent="add"
         >
+        <SubjectColorSelect
+          v-if="canColor"
+          v-model="color"
+          label="Цвет нового предмета"
+          :disabled="busy"
+        />
         <button
           type="button"
           aria-label="Добавить предмет"
-          :disabled="!text.trim()"
+          :disabled="busy || !text.trim()"
           @click="add"
         >
           <Plus :size="17" />
         </button>
       </div>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
     </div>
   </div>
 </template>
@@ -107,4 +142,10 @@ function position(event) {
 
   button
     width auto
+
+.subject-row
+  display flex
+  align-items center
+  justify-content space-between
+  gap 5px
 </style>
