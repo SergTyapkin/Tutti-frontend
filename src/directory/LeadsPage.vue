@@ -8,6 +8,7 @@ import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import ShareLink from '../shared/ShareLink.vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import LeadComment from './LeadComment.vue'
+import LeadConversion from './LeadConversion.vue'
 
 const state = useWorkspace()
 const route = useRoute()
@@ -23,7 +24,12 @@ const addingSource = ref(false)
 const sources = computed(() => [...new Set(leads.value.map(item => item.channel))]
   .sort((a, b) => a.localeCompare(b, 'ru'))
   .map(label => ({ value: label, label })))
-const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 })
+const total = computed(() => stats.value.reduce((sum, row) => ({
+  leads: sum.leads + row.leads,
+  students: sum.students + row.students,
+  trial_booked: sum.trial_booked + row.trial_booked,
+  trial_sold: sum.trial_sold + row.trial_sold,
+}), { leads: 0, students: 0, trial_booked: 0, trial_sold: 0 }))
 const canEdit = computed(() => state.scope('clients.write') === 'organization')
 const columns = [
   { key: 'name', label: 'Имя' },
@@ -51,10 +57,6 @@ function sort(key) {
 function ariaSort(key) {
   if (order.value.key !== key) return 'none'
   return order.value.direction > 0 ? 'ascending' : 'descending'
-}
-
-function conversion(number, total) {
-  return total ? percent.format(number / total) : '—'
 }
 
 function copyForMax(phone) {
@@ -158,18 +160,19 @@ function select(item) {
       </div>
       <button class="primary" :disabled="busy || !draft.channel">+ лид</button>
     </form>
-    <details v-if="stats.length">
-      <summary>Конверсия по источникам</summary>
-      <ul class="results">
-        <li v-for="row in stats" :key="row.channel" class="result">
-          <strong>{{ row.channel }}</strong>
-          <span>{{ row.leads }} лидов</span>
-          <span>Лид → ученик · {{ row.students }} из {{ row.leads }} · {{ conversion(row.students, row.leads) }}</span>
-          <span>Лид → запись на пробное · {{ row.trial_booked }} из {{ row.leads }} · {{ conversion(row.trial_booked, row.leads) }}</span>
-          <span>Запись на пробное → продажа · {{ row.trial_sold }} из {{ row.trial_booked }} · {{ conversion(row.trial_sold, row.trial_booked) }}</span>
-        </li>
-      </ul>
-    </details>
+    <section v-if="stats.length" class="form">
+      <h2>Общая конверсия</h2>
+      <LeadConversion :row="total" />
+      <details>
+        <summary>Конверсия по источникам</summary>
+        <ul class="results">
+          <li v-for="row in stats" :key="row.channel" class="form">
+            <strong>{{ row.channel }}</strong>
+            <LeadConversion :row="row" />
+          </li>
+        </ul>
+      </details>
+    </section>
     <p v-if="!busy && !leads.length" class="muted">Лидов пока нет.</p>
     <div
       v-if="sorted.length"
