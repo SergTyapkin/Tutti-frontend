@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { useWorkspace } from '../workspace.js'
 import { matchesClient } from './clientSearch.js'
 import PersonAvatar from '../shared/PersonAvatar.vue'
+import { formatMoney } from '../shared/money.js'
 
 const state = useWorkspace()
 const route = useRoute()
@@ -33,6 +34,12 @@ const clients = computed(() => {
   return matching.sort((a, b) => {
     const names = collator.compare(a.name, b.name)
     if (field === 'name') return direction * names
+    if (field === 'balance') {
+      if (a.balance_amount == null || b.balance_amount == null) {
+        return Number(a.balance_amount == null) - Number(b.balance_amount == null) || names
+      }
+      return direction * (a.balance_amount - b.balance_amount) || names
+    }
     return direction * (states[a.booking_status].rank - states[b.booking_status].rank) || names
   })
 })
@@ -80,6 +87,11 @@ function sortState(field) {
         <tr>
           <th scope="col" :aria-sort="sortState('name')"><button @click="sortBy('name')">Имя <span aria-hidden="true">{{ sortState('name') === 'descending' ? '↓' : '↑' }}</span></button></th>
           <th scope="col" :aria-sort="sortState('booking_status')"><button @click="sortBy('booking_status')">Статус записи <span aria-hidden="true">{{ sortState('booking_status') === 'descending' ? '↓' : '↑' }}</span></button></th>
+          <th v-if="state.can('balances.read')" scope="col" :aria-sort="sortState('balance')">
+            <button type="button" title="Свободный остаток" @click="sortBy('balance')">
+              Баланс <span aria-hidden="true">{{ sortState('balance') === 'descending' ? '↓' : '↑' }}</span>
+            </button>
+          </th>
           <th v-if="state.can('calendar.write')" scope="col"><span class="sr-only">Действия</span></th>
         </tr>
       </thead>
@@ -92,6 +104,9 @@ function sortState(field) {
             </button>
           </td>
           <td><span class="client-status" :data-status="person.booking_status">{{ states[person.booking_status].text }}</span></td>
+          <td v-if="state.can('balances.read')" class="student-balance">
+            {{ person.balance_amount == null ? '—' : formatMoney(person.balance_amount) }}
+          </td>
           <td v-if="state.can('calendar.write')">
             <button class="secondary" aria-label="Записать" @click="state.open('booking', { client_ids: [person.id] })">
               <CalendarPlus /> <span>Записать</span>
@@ -104,3 +119,9 @@ function sortState(field) {
   </section>
   <p v-else class="empty">У вас нет доступа к ученикам</p>
 </template>
+
+<style lang="stylus" scoped>
+.student-balance
+  font-variant-numeric tabular-nums
+  white-space nowrap
+</style>

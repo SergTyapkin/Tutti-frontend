@@ -258,7 +258,7 @@ function createClient() {
   <form class="form booking-form" @submit.prevent="save()">
     <header class="booking-header">
       <h2 id="modal-heading">
-        {{ original.id ? 'Запись' : '+ запись' }} —
+        {{ original.id ? 'Запись' : 'Новая запись' }} —
         <ChoiceMenu
           v-if="!finishedLesson"
           v-model="form.kind"

@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import BalanceFields from '../directory/BalanceFields.vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
-import { balanceLabels, formatMoney, moneyInput, parseMoney } from '../shared/money.js'
+import { balanceLabels, formatExactMoney, moneyInput, parseMoney } from '../shared/money.js'
 import { formatDay } from '../shared/time.js'
 import { newId } from '../shared/id.js'
 import ActionIcon from '../shared/ActionIcon.vue'
@@ -229,9 +229,9 @@ function timestamp(value) {
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
       <template v-if="tab === 'overview' && total">
         <dl class="finance-totals">
-          <div><dt>Доходы</dt><dd>{{ formatMoney(total.income) }}</dd></div>
-          <div><dt>Расходы</dt><dd>{{ formatMoney(total.expenses) }}</dd></div>
-          <div><dt>Разница</dt><dd>{{ formatMoney(total.income - total.expenses) }}</dd></div>
+          <div><dt>Доходы</dt><dd>{{ formatExactMoney(total.income) }}</dd></div>
+          <div><dt>Расходы</dt><dd>{{ formatExactMoney(total.expenses) }}</dd></div>
+          <div><dt>Разница</dt><dd>{{ formatExactMoney(total.income - total.expenses) }}</dd></div>
         </dl>
         <div class="finance-trend">
           <div v-for="item in months" :key="item.month" class="finance-trend-row">
@@ -240,7 +240,7 @@ function timestamp(value) {
               <span :style="{ width: item.income / max * 100 + '%' }" />
               <span :style="{ width: item.expenses / max * 100 + '%' }" />
             </div>
-            <small>{{ formatMoney(item.income) }} / {{ formatMoney(item.expenses) }}</small>
+            <small>{{ formatExactMoney(item.income) }} / {{ formatExactMoney(item.expenses) }}</small>
           </div>
         </div>
         <div class="finance-heading">
@@ -286,7 +286,7 @@ function timestamp(value) {
         <ul v-if="manualIncome.length" class="results">
           <li v-for="item in manualIncome" :key="item.id" class="money-row">
             <span>{{ item.title }}</span>
-            <strong>{{ formatMoney(item.amount) }}</strong>
+            <strong>{{ formatExactMoney(item.amount) }}</strong>
             <div class="money-actions">
               <template v-if="deletingIncome === item.id">
                 <button class="link" @click="deletingIncome = null">Отмена</button>
@@ -313,7 +313,7 @@ function timestamp(value) {
           <h2>Расходы</h2>
           <button class="secondary" :disabled="busy" @click="edit(null)">+ расход</button>
         </div>
-        <p v-if="total.planned" class="muted">Запланировано {{ formatMoney(total.planned) }}</p>
+        <p v-if="total.planned" class="muted">Запланировано {{ formatExactMoney(total.planned) }}</p>
         <form v-if="expense" class="form finance-editor" @submit.prevent="saveExpense">
           <label>Название<input v-model="expense.title" required maxlength="120"></label>
           <label>Сумма, ₽<input v-model="expense.amountText" inputmode="decimal" required></label>
@@ -343,7 +343,7 @@ function timestamp(value) {
                 {{ item.title }}
                 <small class="muted">{{ item.paid ? 'Учтён' : 'Запланирован' }}</small>
               </span>
-              <strong role="cell">{{ formatMoney(item.amount) }}</strong>
+              <strong role="cell">{{ formatExactMoney(item.amount) }}</strong>
               <div class="money-actions" role="cell">
                 <template v-if="deleting === item.id">
                   <button class="link" @click="deleting = null">Отмена</button>
@@ -367,7 +367,7 @@ function timestamp(value) {
             </div>
           </div>
         </section>
-        <p v-if="payrollTotal && !state.can('payroll.manage')" class="muted">Выплаты зарплат · {{ formatMoney(payrollTotal) }}</p>
+        <p v-if="payrollTotal && !state.can('payroll.manage')" class="muted">Выплаты зарплат · {{ formatExactMoney(payrollTotal) }}</p>
       </template>
       <template v-else-if="tab === 'history'">
         <form v-if="entryDraft" class="form finance-editor" @submit.prevent="saveEntry">
@@ -386,7 +386,7 @@ function timestamp(value) {
               <small v-if="item.membership">{{ balanceLabels[item.kind] }}</small>
               <small v-if="item.excluded_from_income">Исключено из доходов</small>
             </span>
-            <strong v-if="item.amount">{{ formatMoney(item.amount) }}</strong>
+            <strong v-if="item.amount">{{ formatExactMoney(item.amount) }}</strong>
             <small v-if="item.misses">Пропуски {{ item.misses }}</small>
             <ActionIcon
               v-if="item.kind === 'top_up' && state.scope('balances.write') === 'organization'"
@@ -412,7 +412,7 @@ function timestamp(value) {
                 {{ item.title }} · {{ expenseActions[item.action] }}
                 <small>{{ item.actor }} · {{ timestamp(item.created_at) }}</small>
               </span>
-              <strong>{{ formatMoney(item.amount) }}</strong>
+              <strong>{{ formatExactMoney(item.amount) }}</strong>
             </li>
           </ul>
         </details>
@@ -425,7 +425,7 @@ function timestamp(value) {
                 <small>До {{ formatDay(item.expires_on) }} · пропуски {{ item.misses }}</small>
                 <small v-if="item.returned_on">Возвращён и закрыт · {{ formatDay(item.returned_on) }}</small>
               </span>
-              <strong>{{ formatMoney(item.amount) }}</strong>
+              <strong>{{ formatExactMoney(item.amount) }}</strong>
             </li>
           </ul>
         </details>
@@ -461,7 +461,7 @@ function timestamp(value) {
         <ul class="results">
           <li v-for="item in plans" :key="item.id" class="result finance-item">
             <span>{{ item.name }}<small>{{ item.days }} дн. · занятия {{ item.quantity }} · пропуски {{ item.misses }}</small></span>
-            <strong>{{ formatMoney(item.amount) }}</strong>
+            <strong>{{ formatExactMoney(item.amount) }}</strong>
             <ActionIcon label="Изменить шаблон абонемента" :disabled="busy" @click="openPlan(item)" />
             <button class="link" :disabled="busy" @click="archivePlan(item)">В архив</button>
           </li>

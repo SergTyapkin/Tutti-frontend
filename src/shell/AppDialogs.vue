@@ -25,17 +25,17 @@ const PayrollPage = defineAsyncComponent(() => import('../finance/PayrollPage.vu
 const dialog = useTemplateRef('dialog')
 const { type, data } = state.modal
 const dialogs = {
-  booking: [data.id ? 'Запись' : '+ запись', BookingForm],
+  booking: [data.id ? 'Запись' : 'Новая запись', BookingForm],
   leave: ['Отпуска сотрудника · ' + data.employee?.name, LeaveDialog],
   series: ['Занятия серии', SeriesDialog],
   reviews: ['Отзывы о занятиях', LessonReviews],
-  task: [data.id ? 'Задача' : '+ задача', TaskForm],
+  task: [data.id ? 'Задача' : 'Новая задача', TaskForm],
   capacity: ['Лимиты занятий', CapacityForm],
   bookingPolicy: ['Правила самостоятельной записи', BookingPolicyForm],
   skillLevels: ['Уровни подготовки', SkillLevels],
   subjects: ['Направления занятий', SubjectSettings],
   employeePayroll: ['Зарплата · ' + data.name, PayrollPage],
-  client: ['+ ученик', ClientForm],
+  client: ['Новый ученик', ClientForm],
   clientGroups: ['Группы учеников', ClientGroups],
   editClient: ['Данные ученика', ClientForm],
   topUp: ['Пополнить баланс · ' + data.client?.name, ClientTopUp],
@@ -45,7 +45,7 @@ const dialogs = {
   account: ['Мой аккаунт', AccountPanel],
   switch: ['Сменить сотрудника', AccountPanel],
   employee: [data.name, AccountPanel],
-  newEmployee: ['+ сотрудник', EmployeeForm],
+  newEmployee: ['Новый сотрудник', EmployeeForm],
   search: ['Поиск по Tutti', SearchPanel],
 }
 const [title, component] = dialogs[type]

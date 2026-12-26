@@ -136,7 +136,7 @@ function visit(item) {
             :disabled="busy"
             @click="addTasks"
           >
-            + задача
+            Добавить в мои задачи
           </button>
           <p v-if="taskResult !== null" class="muted" role="status">
             {{ taskResult ? 'Задач добавлено · ' + taskResult : 'Новых задач для этого периода нет.' }}

@@ -31,18 +31,18 @@ const results = computed(() => {
     { name: 'Мой аккаунт', action: () => state.navigate('/account') },
     { name: 'Настройки', action: () => state.navigate('/settings') },
     { name: 'Команда', action: () => state.navigate('/team') },
-    { name: '+ задача', action: () => state.open('task') },
+    { name: 'Добавить задачу', action: () => state.open('task') },
   ]
   if (state.can('clients.read')) commands.push({ name: 'Ученики', action: () => state.navigate('/clients') })
-  if (state.can('clients.write')) commands.push({ name: '+ ученик', action: () => state.open('client') })
-  if (state.can('calendar.write')) commands.push({ name: '+ запись', action: () => state.open('booking') })
+  if (state.can('clients.write')) commands.push({ name: 'Создать ученика', action: () => state.open('client') })
+  if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
   if (state.can('finance.manage')) commands.push({ name: 'Финансы', action: () => state.navigate('/finance') })
   if (state.can('payroll.manage')) commands.push({ name: 'Зарплаты', action: () => state.navigate('/payroll') })
   if (state.can('team.manage')) {
     commands.push(
       { name: 'Должности и доступы', action: () => state.navigate('/positions') },
       { name: 'Лимиты занятий', action: () => state.open('capacity') },
-      { name: '+ сотрудник', action: () => state.open('newEmployee') },
+      { name: 'Добавить сотрудника', action: () => state.open('newEmployee') },
     )
   }
 

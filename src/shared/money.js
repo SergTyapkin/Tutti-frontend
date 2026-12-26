@@ -1,7 +1,17 @@
-const formatter = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' })
+const currency = { style: 'currency', currency: 'RUB' }
+const exactFormatter = new Intl.NumberFormat('ru-RU', currency)
+const wholeFormatter = new Intl.NumberFormat('ru-RU', {
+  ...currency,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+})
 
 export function formatMoney(kopecks) {
-  return formatter.format(kopecks / 100)
+  return wholeFormatter.format(Math.abs(kopecks) < 50 ? 0 : kopecks / 100)
+}
+
+export function formatExactMoney(kopecks) {
+  return exactFormatter.format(kopecks / 100)
 }
 
 export function parseMoney(value) {

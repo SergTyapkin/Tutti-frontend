@@ -6,7 +6,7 @@ import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
-import { formatMoney, moneyInput, parseMoney } from '../shared/money.js'
+import { formatExactMoney, moneyInput, parseMoney } from '../shared/money.js'
 import { formatDay } from '../shared/time.js'
 
 const state = useWorkspace()
@@ -226,7 +226,7 @@ function pay() {
           @submit.prevent="pay"
         >
           <h2>{{ payment.item.name }} · {{ parts[payment.item.part] }}</h2>
-          <p>Доступно к учёту {{ formatMoney(payment.limit) }}</p>
+          <p>Доступно к учёту {{ formatExactMoney(payment.limit) }}</p>
           <DeadlinePicker
             mode="date"
             field="Дата выплаты"
@@ -256,20 +256,20 @@ function pay() {
       </Transition>
       <template v-if="overview && tab !== 'settings'">
         <dl class="payroll-totals">
-          <div><dt>К выплате</dt><dd>{{ formatMoney(totals.amount) }}</dd></div>
-          <div><dt>Выплачено с суммой</dt><dd>{{ formatMoney(totals.paid) }}</dd></div>
-          <div><dt>Осталось</dt><dd>{{ formatMoney(totals.remaining) }}</dd></div>
+          <div><dt>К выплате</dt><dd>{{ formatExactMoney(totals.amount) }}</dd></div>
+          <div><dt>Выплачено с суммой</dt><dd>{{ formatExactMoney(totals.paid) }}</dd></div>
+          <div><dt>Осталось</dt><dd>{{ formatExactMoney(totals.remaining) }}</dd></div>
         </dl>
         <p v-if="!rowsForTab.length" class="muted">На этот месяц выплат нет.</p>
         <template v-if="tab === 'calendar'">
           <details v-for="group in dates" :key="group.day" class="payroll-group">
             <summary>
               <strong>{{ formatDay(group.day) }}</strong>
-              <span>{{ formatMoney(group.amount) }} · осталось {{ formatMoney(group.remaining) }}</span>
+              <span>{{ formatExactMoney(group.amount) }} · осталось {{ formatExactMoney(group.remaining) }}</span>
             </summary>
             <ul class="results">
               <li v-for="item in calendarRows.filter(row => row.due_on === group.day)" :key="item.id" class="result">
-                <span>{{ item.name }}<small>{{ parts[item.part] }} · осталось {{ formatMoney(item.remaining) }}</small></span>
+                <span>{{ item.name }}<small>{{ parts[item.part] }} · осталось {{ formatExactMoney(item.remaining) }}</small></span>
                 <button
                   v-if="item.remaining"
                   class="link"
@@ -291,11 +291,11 @@ function pay() {
           <details v-for="item in visibleRows" :key="item.id" class="payroll-group">
             <summary>
               <strong>{{ item.name }} · {{ parts[item.part] }}</strong>
-              <span>{{ formatDay(item.due_on) }} · осталось {{ formatMoney(item.remaining) }}</span>
+              <span>{{ formatDay(item.due_on) }} · осталось {{ formatExactMoney(item.remaining) }}</span>
             </summary>
-            <p>План {{ formatMoney(item.amount) }}</p>
+            <p>План {{ formatExactMoney(item.amount) }}</p>
             <p v-for="entry in item.payments" :key="entry.id">
-              {{ formatDay(entry.paid_on) }} · {{ entry.amount == null ? 'Отмечено без суммы' : formatMoney(entry.amount) }}
+              {{ formatDay(entry.paid_on) }} · {{ entry.amount == null ? 'Отмечено без суммы' : formatExactMoney(entry.amount) }}
               <span v-if="entry.amount != null && entry.excluded_from_expenses" class="muted"> · не учтено в расходах</span>
               <button class="link" :disabled="busy" @click="editPayment(item, entry)">Исправить</button>
             </p>
