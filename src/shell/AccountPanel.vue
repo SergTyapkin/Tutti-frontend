@@ -53,6 +53,10 @@ function switchEmployee() {
       Записать клиента
     </button>
     <button v-if="data.active" class="secondary" @click="state.open('task', { assignee_id: data.id })">Назначить задачу</button>
+    <button v-if="data.active" class="secondary" @click="state.showEmployeeTasks(data.id)">Задачи сотрудника</button>
+    <button v-if="state.can('payroll.manage')" class="secondary" @click="state.open('employeePayroll', data)">
+      Настроить зарплату
+    </button>
     <button v-if="data.active && data.id !== state.session.employee.id" class="link" @click="state.open('switch', data)">Сменить сотрудника</button>
   </div>
   <div v-else class="form">

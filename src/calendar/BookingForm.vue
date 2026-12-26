@@ -42,6 +42,7 @@ const teacher = computed(() => state.employee(form.employee_id))
 const instruments = computed(() => (teacher.value?.instruments || []).map(label => ({ label, value: label })))
 const isLesson = computed(() => form.kind === 'lesson')
 const finishedLesson = original.kind === 'lesson' && original.finished
+const editingHistory = ref(false)
 const priceText = reactive(Object.fromEntries(
   Object.entries(original.prices || {}).map(([id, value]) => [id, moneyInput(value)]),
 ))
@@ -100,7 +101,7 @@ const groupOptions = computed(() => groups.value.map(item => ({
   label: groupLabel(item, state.client),
 })))
 onMounted(() => {
-  if (!finishedLesson && state.can('clients.read')) {
+  if (state.can('clients.read')) {
     submit(async () => { groups.value = await state.request('/client-groups') })
   }
 })
@@ -275,7 +276,7 @@ function createClient() {
         <X />
       </button>
     </header>
-    <template v-if="finishedLesson">
+    <template v-if="finishedLesson && !editingHistory">
       <label class="inline">
         <input
           type="checkbox"
@@ -286,6 +287,7 @@ function createClient() {
         Пробное занятие
       </label>
       <p>{{ original.subject }} · {{ formatDay(original.day || state.day) }}, {{ shortTime(original.start) }}–{{ shortTime(original.end) }}</p>
+      <button type="button" class="secondary" @click="editingHistory = true">Изменить занятие</button>
       <button
         v-if="original.series_id"
         type="button"
@@ -301,7 +303,7 @@ function createClient() {
       />
     </template>
     <template v-else>
-      <div v-if="original.series_id" class="field">
+      <div v-if="original.series_id && !finishedLesson" class="field">
         <ChoiceMenu
           v-model="seriesScope"
           label="Применить изменения"

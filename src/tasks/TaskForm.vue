@@ -54,8 +54,12 @@ function save() {
       return
     }
     await state.request(path, { method: original.id ? 'PUT' : 'POST', body })
-    state.close()
     await state.load()
+    if (!original.id && form.assignee_id !== state.session?.employee.id) {
+      state.showEmployeeTasks(form.assignee_id)
+    } else {
+      state.close()
+    }
   })
 }
 </script>
@@ -65,6 +69,7 @@ function save() {
     <fieldset class="form" :disabled="!editable">
       <label>Название<input
         v-model.trim="form.title"
+        :readonly="!!original.source"
         required
         maxlength="120"
         autofocus

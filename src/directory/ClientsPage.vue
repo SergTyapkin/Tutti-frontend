@@ -9,17 +9,27 @@ import PersonAvatar from '../shared/PersonAvatar.vue'
 const state = useWorkspace()
 const route = useRoute()
 const search = ref('')
+const enrollment = ref('all')
 const order = ref({ field: 'name', direction: 1 })
 const states = {
   booked: { text: 'Записан', rank: 0 },
   past: { text: 'Нет предстоящих записей', rank: 1 },
   unbooked: { text: 'Без записей', rank: 2 },
 }
+const sections = [
+  { value: 'all', label: 'Все' },
+  { value: 'active', label: 'Активные' },
+  { value: 'needs_booking', label: 'Надо записать' },
+  { value: 'inactive', label: 'Не ходят, баланс закончился' },
+]
 const collator = new Intl.Collator('ru', { sensitivity: 'base' })
 const clients = computed(() => {
   const { field, direction } = order.value
   const query = search.value.trim()
-  const matching = state.clients.filter(person => matchesClient(person, query, states[person.booking_status].text))
+  const matching = state.clients.filter(person =>
+    (enrollment.value === 'all' || enrollment.value === person.enrollment_status)
+    && matchesClient(person, query, states[person.booking_status].text),
+  )
   return matching.sort((a, b) => {
     const names = collator.compare(a.name, b.name)
     if (field === 'name') return direction * names
@@ -41,12 +51,22 @@ function sortState(field) {
 <template>
   <section v-if="state.can('clients.read')" class="page">
     <header class="page-header">
-      <h1>Клиенты</h1>
+      <h1>Ученики</h1>
       <div class="actions">
         <button class="secondary" @click="state.open('clientGroups')">Группы</button>
         <button v-if="state.can('clients.write')" class="primary" @click="state.open('client')"><Plus /> Клиент</button>
       </div>
     </header>
+    <div class="tabs">
+      <button
+        v-for="section in sections"
+        :key="section.value"
+        :class="{ chosen: enrollment === section.value }"
+        @click="enrollment = section.value"
+      >
+        {{ section.label }}
+      </button>
+    </div>
     <label class="filter-field">
       <Search /><input
         v-model="search"

@@ -2,6 +2,7 @@
 import { reactive, ref, watch } from 'vue'
 import LinkedFields from '../shared/LinkedFields.vue'
 import { moneyInput, parseMoney } from '../shared/money.js'
+import { newId } from '../shared/id.js'
 
 const props = defineProps({
   price: { type: Number, default: null },
@@ -9,7 +10,7 @@ const props = defineProps({
   initial: { type: Object, default: null },
 })
 const result = defineModel({ type: Object, default: null })
-const requestId = crypto.randomUUID()
+const requestId = newId()
 const excluded = ref(props.initial?.excluded_from_income ?? false)
 const misses = ref(String(props.initial?.misses ?? ''))
 const invalid = ref(false)

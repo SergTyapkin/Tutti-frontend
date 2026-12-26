@@ -1,9 +1,10 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import BalanceFields from './BalanceFields.vue'
 import ShareLink from '../shared/ShareLink.vue'
+import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import { moneyInput, parseMoney } from '../shared/money.js'
 
 const state = useWorkspace()
@@ -11,7 +12,6 @@ const { busy, error, submit } = useSubmission()
 const client = state.modal.data
 const name = ref(client.name || '')
 const phone = ref(client.phone || '')
-const keywords = ref(client.keywords || '')
 const comment = ref(client.comment || '')
 const booking = state.modal.data.booking
 const created = ref(null)
@@ -20,21 +20,37 @@ const topUp = ref(null)
 const lessonPrice = ref('')
 const canPrice = state.can('prices.manage')
 const priceReady = ref(!client.id || !canPrice)
+const skills = ref({ ...client.skills })
+const levels = ref(null)
+const subjects = computed(() => {
+  const entries = new Map(state.employees.flatMap(person => person.instruments)
+    .map(name => [name.trim().toLowerCase(), name]))
+  for (const key of Object.keys(skills.value)) if (!entries.has(key)) entries.set(key, key)
+  return [...entries]
+})
+const levelOptions = computed(() => [
+  { value: '', label: 'Без уровня' },
+  ...Object.entries(levels.value || {}).map(([value, label]) => ({ value, label })),
+])
 
 onMounted(() => {
-  if (!priceReady.value) {
-    submit(async () => {
+  submit(async () => {
+    if (state.can('clients.read')) levels.value = await state.request('/skill-levels')
+    if (!priceReady.value) {
       const { price } = await state.request('/clients/' + client.id + '/balance')
       lessonPrice.value = price == null ? '' : moneyInput(price)
       priceReady.value = true
-    })
-  }
+    }
+  })
 })
 
 function save() {
   if (includeBalance.value && !topUp.value) return
   submit(async () => {
-    const body = { name: name.value, keywords: keywords.value || null }
+    const body = { name: name.value }
+    if (levels.value) {
+      body.skills = Object.fromEntries(Object.entries(skills.value).filter(([, value]) => value))
+    }
     if (!client.active) body.phone = phone.value || null
     if (state.scope('team.manage') === 'organization') body.comment = comment.value || null
     if (canPrice && priceReady.value) {
@@ -83,10 +99,21 @@ function continueBooking() {
       placeholder="Необязательно"
       :readonly="client.active"
     ></label>
-    <label>Ключевые слова <input v-model.trim="keywords" maxlength="500"></label>
     <label v-if="state.scope('team.manage') === 'organization'">Комментарий для администраторов
       <textarea v-model.trim="comment" rows="3" maxlength="4000" />
     </label>
+    <fieldset v-if="levelOptions.length > 1 && subjects.length" class="form">
+      <legend>Уровень по предмету</legend>
+      <label v-for="[key, label] in subjects" :key="key">
+        {{ label }}
+        <ChoiceMenu
+          :model-value="skills[key] || ''"
+          :label="label"
+          :options="levelOptions"
+          @update:model-value="skills[key] = $event"
+        />
+      </label>
+    </fieldset>
     <label v-if="canPrice">Стоимость занятия, ₽
       <input
         v-model="lessonPrice"

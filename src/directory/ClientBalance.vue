@@ -1,7 +1,9 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import BalanceFields from './BalanceFields.vue'
+import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import { newId } from '../shared/id.js'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { balanceLabels, formatMoney } from '../shared/money.js'
@@ -16,12 +18,15 @@ const plans = ref([])
 const offering = ref(false)
 const plan = ref('')
 const exclude = ref(false)
-let saleId = crypto.randomUUID()
+let saleId = newId()
 const url = '/clients/' + props.client.id
 const statuses = { active: 'Активен', frozen: 'Заморожен', expired: 'Истёк', returned: 'Возвращён и закрыт' }
 const returning = ref(null)
 const correction = ref(null)
 const corrected = ref(null)
+const freezing = ref(null)
+const resumeOn = ref('')
+const editingMembership = ref(null)
 
 async function load() {
   const [account, subscriptions] = await Promise.all([
@@ -32,7 +37,13 @@ async function load() {
   memberships.value = subscriptions
 }
 
-onMounted(() => submit(load))
+onMounted(() => submit(async () => {
+  await load()
+  if (props.client.membershipFocus) {
+    await nextTick()
+    document.getElementById('membership-' + props.client.membershipFocus)?.scrollIntoView({ block: 'center' })
+  }
+}))
 
 function offer() {
   submit(async () => {
@@ -61,7 +72,7 @@ function sell() {
       body: { plan_id: plan.value, request_id: saleId, excluded_from_income: exclude.value },
     })
     offering.value = false
-    saleId = crypto.randomUUID()
+    saleId = newId()
     plan.value = ''
     exclude.value = false
     await load()
@@ -69,10 +80,27 @@ function sell() {
 }
 
 function freeze(item) {
+  if (item.status === 'active' && freezing.value !== item.id) {
+    freezing.value = item.id
+    resumeOn.value = ''
+    return
+  }
   submit(async () => {
     await state.request(url + '/memberships/' + item.id + '/' + (item.status === 'frozen' ? 'resume' : 'freeze'), {
       method: 'POST',
+      ...(item.status === 'active' ? { body: { resume_on: resumeOn.value } } : {}),
     })
+    freezing.value = null
+    await load()
+    await state.load()
+  })
+}
+
+function saveMembership() {
+  submit(async () => {
+    const { id, name, expires_on } = editingMembership.value
+    await state.request(url + '/memberships/' + id, { method: 'PUT', body: { name, expires_on } })
+    editingMembership.value = null
     await load()
   })
 }
@@ -104,7 +132,10 @@ function saveCorrection() {
       <dl class="card-fields">
         <dt>Свободный остаток</dt><dd>{{ formatMoney(balance.amount) }}</dd>
         <dt>Пропуски</dt><dd>{{ balance.misses }}</dd>
-        <dt>Тариф клиента</dt><dd>{{ balance.price == null ? 'Не задан' : formatMoney(balance.price) }}</dd>
+        <template v-if="balance.price > 0">
+          <dt>Уроков на свободном балансе</dt>
+          <dd>{{ Math.max(0, Math.floor(balance.amount / balance.price)) }}</dd>
+        </template>
       </dl>
       <div v-if="state.can('balances.write')" class="actions">
         <button class="secondary" @click="state.open('topUp', { client, price: balance.price })">Пополнить</button>
@@ -129,21 +160,45 @@ function saveCorrection() {
       </Transition>
       <template v-if="memberships.length">
         <h3>Абонементы</h3>
-        <article v-for="item in memberships" :key="item.id" class="form membership-card">
+        <article
+          v-for="item in memberships"
+          :id="'membership-' + item.id"
+          :key="item.id"
+          class="form membership-card"
+        >
           <strong>{{ item.name }} · {{ statuses[item.status] }}</strong>
+          <form v-if="editingMembership?.id === item.id" class="form" @submit.prevent="saveMembership">
+            <label>Название <input v-model.trim="editingMembership.name" maxlength="120" required></label>
+            <DeadlinePicker :date="editingMembership.expires_on" mode="date" @save="editingMembership.expires_on = $event" />
+            <div class="actions">
+              <button type="button" class="secondary" @click="editingMembership = null">Отмена</button>
+              <button class="primary" :disabled="busy || editingMembership.expires_on <= item.starts_on">Сохранить</button>
+            </div>
+          </form>
+          <button v-else-if="state.can('balances.write')" class="link" @click="editingMembership = { ...item }">
+            Изменить абонемент
+          </button>
           <p>До {{ formatDay(item.expires_on, { dateStyle: 'medium' }) }}, остаток {{ formatMoney(item.amount) }} · пропуски {{ item.misses }}</p>
           <small v-for="freezeItem in item.freezes" :key="freezeItem.started_on" class="muted">
             Заморозка с {{ formatDay(freezeItem.started_on) }}
             {{ freezeItem.resumed_on ? 'до ' + formatDay(freezeItem.resumed_on) : '' }}
           </small>
           <button
-            v-if="state.can('balances.write') && ['active', 'frozen'].includes(item.status)"
+            v-if="state.can('balances.write') && ['active', 'frozen'].includes(item.status) && freezing !== item.id"
             class="link"
             :disabled="busy"
             @click="freeze(item)"
           >
             {{ item.status === 'frozen' ? 'Возобновить' : 'Заморозить' }}
           </button>
+          <div v-if="freezing === item.id" class="form">
+            <span>Дата разморозки</span>
+            <DeadlinePicker :date="resumeOn" mode="date" @save="resumeOn = $event" />
+            <div class="actions">
+              <button class="secondary" @click="freezing = null">Отмена</button>
+              <button class="primary" :disabled="busy || resumeOn <= state.today" @click="freeze(item)">Подтвердить заморозку</button>
+            </div>
+          </div>
           <div v-if="state.can('balances.write') && item.status !== 'returned'" class="actions">
             <template v-if="returning === item.id">
               <button class="secondary" :disabled="busy" @click="returning = null">Отмена</button>

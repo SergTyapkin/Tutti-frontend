@@ -81,7 +81,9 @@ function saveReview(item) {
         <h2>Баланс</h2>
         <strong class="balance-amount">{{ formatMoney(dashboard.balance.amount) }}</strong>
         <p>Пропуски · {{ dashboard.balance.misses }}</p>
-        <p v-if="dashboard.balance.price != null">Тариф · {{ formatMoney(dashboard.balance.price) }}</p>
+        <p v-if="dashboard.balance.price > 0">
+          Уроков на свободном балансе · {{ Math.max(0, Math.floor(dashboard.balance.amount / dashboard.balance.price)) }}
+        </p>
         <details v-if="dashboard.balance.entries.length">
           <summary>История баланса</summary>
           <ul class="results">
@@ -145,6 +147,7 @@ function saveReview(item) {
           <strong>{{ item.name }} · {{ membershipStates[item.status] }}</strong>
           <p>До {{ formatDay(item.expires_on, { dateStyle: 'medium' }) }}</p>
           <p>Остаток {{ formatMoney(item.amount) }} · пропуски {{ item.misses }}</p>
+          <p v-if="item.status === 'active'">Уроков в абонементе · {{ item.remaining_lessons }}</p>
         </div>
       </section>
       <section class="form client-card">

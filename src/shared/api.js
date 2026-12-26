@@ -1,5 +1,5 @@
 const contractHeader = 'X-Tutti-Contract'
-const contractVersion = '2'
+const contractVersion = '3'
 
 export class ApiContractError extends Error {
   constructor() {

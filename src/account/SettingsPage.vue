@@ -64,6 +64,7 @@ function chooseTheme(value) {
         <Star /> Отзывы о занятиях <ChevronRight />
       </button>
       <button v-if="state.can('positions.manage')" class="result" @click="state.navigate('/settings/bots')"><Bot /> Боты Telegram и MAX <ChevronRight /></button>
+      <button v-if="state.can('positions.manage')" class="result" @click="state.open('skillLevels')"><ListFilter /> Уровни подготовки <ChevronRight /></button>
       <template v-if="state.can('team.manage')">
         <button class="result" @click="state.navigate('/positions')"><UsersRound /> Должности и доступы <ChevronRight /></button>
       </template>

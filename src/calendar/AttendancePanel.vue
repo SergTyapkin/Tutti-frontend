@@ -70,12 +70,13 @@ function remind() {
     <fieldset v-for="person in people" :key="person.client_id" class="attendance-person">
       <legend>{{ person.name }}</legend>
       <div class="attendance-options">
-        <label v-for="option in options" :key="option.value" class="inline">
+        <label v-for="option in options" :key="option.value" :data-status="option.value">
           <input
             v-model="person.status"
             type="radio"
             :name="person.client_id"
             :value="option.value"
+            class="sr-only"
           >
           {{ option.label }}
         </label>
@@ -125,10 +126,39 @@ function remind() {
   margin-bottom 5px
 
 .attendance-options
-  display flex
-  flex-wrap wrap
-  column-gap 12px
-  row-gap 6px
+  display grid
+  grid-template-columns repeat(3, minmax(0, 1fr))
+  border 1px solid var(--line)
+  border-radius 8px
+  overflow hidden
+
+  label
+    display grid
+    place-items center
+    text-align center
+    padding 8px 3px
+    cursor pointer
+    transition background-color .15s, color .15s
+
+    & + label
+      border-left 1px solid var(--line)
+
+    &:has(:checked)
+      background var(--neutral-tint)
+      font-weight 700
+
+    &:has(:checked)[data-status='attended']
+      color var(--success)
+
+    &:has(:checked)[data-status='missed']
+      color var(--danger-text)
+
+    &:has(:checked)[data-status='excused']
+      color var(--text)
+
+    &:has(:focus-visible)
+      outline 2px solid var(--accent)
+      outline-offset -2px
 
 .attendance-price
   font-size 12px

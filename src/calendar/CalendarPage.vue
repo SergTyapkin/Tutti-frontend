@@ -1,4 +1,5 @@
 <script setup>
+import { openTaskTarget } from '../tasks/openTaskTarget.js'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { CircleCheck, ChevronLeft, ChevronRight, Plus, Repeat2, UserRound } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
@@ -109,7 +110,7 @@ function markerStyle(marker) {
 }
 
 function showTask(task) {
-  state.open('task', task)
+  openTaskTarget(state, task)
 }
 
 function move(offset) {

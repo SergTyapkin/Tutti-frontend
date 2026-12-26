@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, useTemplateRef } from 'vue'
+import { defineAsyncComponent, onMounted, useTemplateRef } from 'vue'
 import { X } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import BookingForm from '../calendar/BookingForm.vue'
@@ -17,8 +17,10 @@ import SearchPanel from './SearchPanel.vue'
 
 import PhoneDialog from '../account/PhoneDialog.vue'
 import BookingPolicyForm from '../account/BookingPolicyForm.vue'
+import SkillLevels from '../account/SkillLevels.vue'
 
 const state = useWorkspace()
+const PayrollPage = defineAsyncComponent(() => import('../finance/PayrollPage.vue'))
 const dialog = useTemplateRef('dialog')
 const { type, data } = state.modal
 const dialogs = {
@@ -29,6 +31,8 @@ const dialogs = {
   task: [data.id ? 'Задача' : 'Новая задача', TaskForm],
   capacity: ['Лимиты занятий', CapacityForm],
   bookingPolicy: ['Правила самостоятельной записи', BookingPolicyForm],
+  skillLevels: ['Уровни подготовки', SkillLevels],
+  employeePayroll: ['Зарплата · ' + data.name, PayrollPage],
   client: ['Новый клиент', ClientForm],
   clientGroups: ['Группы клиентов', ClientGroups],
   editClient: ['Изменить клиента', ClientForm],

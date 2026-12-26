@@ -27,13 +27,13 @@ function issueInvitation() {
 
 const results = computed(() => {
   const commands = [
-    { name: 'Календарь', action: () => state.navigate('/') },
+    { name: 'Расписание', action: () => state.navigate('/') },
     { name: 'Мой аккаунт', action: () => state.navigate('/account') },
     { name: 'Настройки', action: () => state.navigate('/settings') },
     { name: 'Команда', action: () => state.navigate('/team') },
     { name: 'Добавить задачу', action: () => state.open('task') },
   ]
-  if (state.can('clients.read')) commands.push({ name: 'Клиенты', action: () => state.navigate('/clients') })
+  if (state.can('clients.read')) commands.push({ name: 'Ученики', action: () => state.navigate('/clients') })
   if (state.can('clients.write')) commands.push({ name: 'Создать клиента', action: () => state.open('client') })
   if (state.can('calendar.write')) commands.push({ name: 'Новая запись', action: () => state.open('booking') })
   if (state.can('finance.manage')) commands.push({ name: 'Финансы', action: () => state.navigate('/finance') })
@@ -104,7 +104,6 @@ async function showBooking(result) {
       <dl class="card-fields">
         <dt>Имя и фамилия</dt><dd>{{ client.name }}</dd>
         <dt>Телефон</dt><dd>{{ client.phone || 'Не указан' }}</dd>
-        <template v-if="client.keywords"><dt>Ключевые слова</dt><dd>{{ client.keywords }}</dd></template>
         <template v-if="state.can('team.manage') && client.comment">
           <dt>Комментарий для администраторов</dt><dd class="client-comment">{{ client.comment }}</dd>
         </template>

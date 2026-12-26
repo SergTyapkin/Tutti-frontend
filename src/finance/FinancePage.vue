@@ -5,6 +5,7 @@ import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import { balanceLabels, formatMoney, moneyInput, parseMoney } from '../shared/money.js'
 import { formatDay } from '../shared/time.js'
+import { newId } from '../shared/id.js'
 
 const state = useWorkspace()
 const { submit, busy, error } = useSubmission()
@@ -23,6 +24,7 @@ const expense = ref(null)
 const deleting = ref(null)
 const showPlan = ref(false)
 const plan = reactive({ name: '', days: '', money: null })
+const planSource = ref(null)
 const expenseActions = { create: 'Добавление', update: 'Изменение', delete: 'Удаление', rollover: 'Перенос' }
 const date = computed(() => month.value + '-01')
 const total = computed(() => months.value.at(-1))
@@ -79,7 +81,7 @@ function changeMonth(event) {
 function edit(item) {
   expense.value = item
     ? { ...item, amountText: moneyInput(item.amount) }
-    : { title: '', amountText: '', paid: true, recurring: false, requestId: crypto.randomUUID() }
+    : { title: '', amountText: '', paid: true, recurring: false, requestId: newId() }
 }
 
 function saveExpense() {
@@ -104,12 +106,19 @@ function removeExpense(item) {
   })
 }
 
-function createPlan() {
+function openPlan(item = null) {
+  planSource.value = item
+  Object.assign(plan, { name: item?.name ?? '', days: item?.days ?? '', money: null })
+  showPlan.value = true
+}
+
+function savePlan() {
   if (!planValid.value) return
   submit(async () => {
     const { amount, quantity, price, misses } = plan.money
-    await state.request('/membership-plans', {
-      method: 'POST',
+    const id = planSource.value?.id
+    await state.request(id ? '/membership-plans/' + id : '/membership-plans', {
+      method: id ? 'PUT' : 'POST',
       body: { name: plan.name, days: Number(plan.days), amount, quantity, price, misses },
     })
     showPlan.value = false
@@ -275,9 +284,9 @@ function timestamp(value) {
       <template v-else-if="tab === 'plans'">
         <div class="finance-heading">
           <h2>Шаблоны абонементов</h2>
-          <button class="secondary" :disabled="busy" @click="showPlan = true">Новый абонемент</button>
+          <button class="secondary" :disabled="busy" @click="openPlan()">Новый абонемент</button>
         </div>
-        <form v-if="showPlan" class="form finance-editor" @submit.prevent="createPlan">
+        <form v-if="showPlan" class="form finance-editor" @submit.prevent="savePlan">
           <label>Название<input v-model="plan.name" required maxlength="120"></label>
           <label>Срок действия, дней<input
             v-model="plan.days"
@@ -286,16 +295,22 @@ function timestamp(value) {
             max="3660"
             required
           ></label>
-          <BalanceFields v-model="plan.money" :income-option="false" />
+          <BalanceFields
+            :key="planSource?.id || 'new'"
+            v-model="plan.money"
+            :initial="planSource"
+            :income-option="false"
+          />
           <div class="actions">
             <button type="button" class="secondary" @click="showPlan = false">Отмена</button>
-            <button class="primary" :disabled="busy || !planValid">Создать</button>
+            <button class="primary" :disabled="busy || !planValid">{{ planSource ? 'Сохранить' : 'Создать' }}</button>
           </div>
         </form>
         <ul class="results">
           <li v-for="item in plans" :key="item.id" class="result finance-item">
             <span>{{ item.name }}<small>{{ item.days }} дн. · занятия {{ item.quantity }} · пропуски {{ item.misses }}</small></span>
             <strong>{{ formatMoney(item.amount) }}</strong>
+            <button class="link" :disabled="busy" @click="openPlan(item)">Изменить</button>
             <button class="link" :disabled="busy" @click="archivePlan(item)">В архив</button>
           </li>
         </ul>

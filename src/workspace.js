@@ -45,6 +45,13 @@ export function provideWorkspace() {
       return state.hoveredTask || state.selectedTask
     },
     taskFilter: 'mine',
+    tasksOpen: false,
+    showEmployeeTasks(employeeId) {
+      state.clearTaskFocus()
+      state.taskFilter = employeeId
+      state.tasksOpen = true
+      state.close()
+    },
     focusTask(task) {
       state.hoveredTask = task?.id || null
     },
@@ -82,6 +89,7 @@ export function provideWorkspace() {
     state.clearTaskFocus()
     state.employeeDraft = null
     state.taskFilter = 'mine'
+    state.tasksOpen = false
     state.employees = []
     state.clients = []
     sessionGeneration += 1

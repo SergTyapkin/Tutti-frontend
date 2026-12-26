@@ -10,6 +10,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'calendar', component: CalendarPage },
     { path: '/clients', name: 'clients', component: () => import('./directory/ClientsPage.vue') },
+    { path: '/leads', name: 'leads', component: () => import('./directory/LeadsPage.vue') },
     { path: '/team', name: 'team', component: () => import('./directory/TeamPage.vue') },
     { path: '/finance', name: 'finance', component: () => import('./finance/FinancePage.vue') },
     { path: '/payroll', name: 'payroll', component: () => import('./finance/PayrollPage.vue') },

@@ -8,13 +8,13 @@ afterEach(() => {
 describe('совместимость с API Tutti', () => {
   it('передаёт версию контракта и обрабатывает обычный ответ сервера', async () => {
     const fetch = vi.fn().mockResolvedValue(
-      Response.json({ scopes: {} }, { headers: { 'X-Tutti-Contract': '2' } }),
+      Response.json({ scopes: {} }, { headers: { 'X-Tutti-Contract': '3' } }),
     )
     vi.stubGlobal('fetch', fetch)
 
     await expect(api('/session')).resolves.toEqual({ scopes: {} })
     expect(fetch).toHaveBeenCalledWith('/api/session', expect.objectContaining({
-      headers: expect.objectContaining({ 'X-Tutti-Contract': '2' }),
+      headers: expect.objectContaining({ 'X-Tutti-Contract': '3' }),
     }))
   })
 
@@ -29,7 +29,7 @@ describe('совместимость с API Tutti', () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json({ detail: 'Войдите в аккаунт' }, {
         status: 401,
-        headers: { 'X-Tutti-Contract': '2' },
+        headers: { 'X-Tutti-Contract': '3' },
       }))
       .mockResolvedValueOnce(new Response(null, { status: 502 }))
     vi.stubGlobal('fetch', fetch)

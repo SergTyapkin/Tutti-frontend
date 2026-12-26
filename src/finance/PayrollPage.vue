@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
+import { newId } from '../shared/id.js'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import { useWorkspace } from '../workspace.js'
@@ -8,6 +10,8 @@ import { formatMoney, moneyInput, parseMoney } from '../shared/money.js'
 import { formatDay } from '../shared/time.js'
 
 const state = useWorkspace()
+const route = useRoute()
+const employeeCard = state.modal?.type === 'employeePayroll' ? state.modal.data : null
 const { submit, busy, error } = useSubmission()
 const allowed = state.can('payroll.manage')
 const month = ref(state.today.slice(0, 7))
@@ -38,7 +42,9 @@ const totals = computed(() => rowsForTab.value.reduce((sum, item) => ({
 const individualMode = computed(() => terms.value?.advance_mode || policy.value?.advance_mode || 'percent')
 const invalidPolicy = computed(() => policy.value && advanceValue(policy.value.advance_mode, policy.value.advance_text) === null)
 const invalidTerms = computed(() => terms.value && (
-  parseMoney(terms.value.amount) === null
+  (terms.value.piecework
+    ? parseMoney(terms.value.individual_rate) === null || parseMoney(terms.value.group_rate) === null
+    : parseMoney(terms.value.amount) === null)
   || (terms.value.advance_text !== '' && advanceValue(individualMode.value, terms.value.advance_text) === null)
 ))
 const validPayment = computed(() => {
@@ -61,14 +67,27 @@ async function load() {
     : { advance_day: 15, final_day: 31, advance_mode: 'percent', final_offset: '0', advance_text: '40' }
 }
 
-onMounted(() => { if (allowed) submit(load) })
+onMounted(() => {
+  if (!allowed) return
+  submit(async () => {
+    await load()
+    const employee = employeeCard?.id || route.query.employee
+    if (typeof employee === 'string') {
+      chooseTab('settings')
+      chooseEmployee(employee)
+    }
+  })
+})
 
 function chooseMonth(event) {
   if (!event.target.value) return
   month.value = event.target.value
   payment.value = null
   terms.value = null
-  submit(load)
+  submit(async () => {
+    await load()
+    if (employeeCard) chooseEmployee(employeeCard.id)
+  })
 }
 
 function savePolicy() {
@@ -92,6 +111,9 @@ function chooseEmployee(id) {
   const person = overview.value.employees.find(item => item.id === id)
   terms.value = person ? {
     amount: person.terms ? moneyInput(person.terms.amount) : '',
+    piecework: person.terms?.individual_rate != null,
+    individual_rate: person.terms?.individual_rate != null ? moneyInput(person.terms.individual_rate) : '',
+    group_rate: person.terms?.group_rate != null ? moneyInput(person.terms.group_rate) : '',
     advance_day: person.terms?.advance_day ?? '',
     final_day: person.terms?.final_day ?? '',
     advance_mode: person.terms?.advance_mode || '',
@@ -123,7 +145,9 @@ function saveTerms() {
     await state.request('/payroll/employees/' + employeeId.value, {
       method: 'PUT',
       body: {
-        month: date.value, amount, advance_day: optional('advance_day'),
+        month: date.value, amount: terms.value.piecework ? 0 : amount, advance_day: optional('advance_day'),
+        individual_rate: terms.value.piecework ? parseMoney(terms.value.individual_rate) : null,
+        group_rate: terms.value.piecework ? parseMoney(terms.value.group_rate) : null,
         final_day: optional('final_day'), advance_mode: terms.value.advance_mode || null,
         advance_value: terms.value.advance_text === '' ? null : advanceValue(individualMode.value, terms.value.advance_text),
         final_offset: optional('final_offset'),
@@ -143,7 +167,7 @@ function editPayment(item, entry = null) {
     paidOn: entry?.paid_on ?? overview.value.today,
     unrecorded: !!entry && entry.amount === null,
     excluded: entry?.excluded_from_expenses ?? false,
-    requestId: crypto.randomUUID(),
+    requestId: newId(),
   }
   void nextTick(() => paymentEditor.value?.scrollIntoView({ block: 'nearest' }))
 }
@@ -174,7 +198,7 @@ function pay() {
 
 <template>
   <section class="page payroll-page">
-    <header class="page-header"><h1>Зарплаты</h1></header>
+    <header v-if="!employeeCard" class="page-header"><h1>Зарплаты</h1></header>
     <p v-if="!allowed" class="muted">У вас нет доступа к зарплатам.</p>
     <div v-else class="form">
       <label class="month-field">Месяц
@@ -186,7 +210,7 @@ function pay() {
         >
       </label>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
-      <div class="tabs">
+      <div v-if="!employeeCard" class="tabs">
         <button :class="{ chosen: tab === 'calendar' }" @click="chooseTab('calendar')">По датам</button>
         <button :class="{ chosen: tab === 'employees' }" @click="chooseTab('employees')">По сотрудникам</button>
         <button :class="{ chosen: tab === 'settings' }" @click="chooseTab('settings')">Настройки</button>
@@ -284,7 +308,7 @@ function pay() {
         </template>
       </template>
       <template v-else-if="overview && policy">
-        <form class="form payroll-editor" @submit.prevent="savePolicy">
+        <form v-if="!employeeCard || !overview.defaults" class="form payroll-editor" @submit.prevent="savePolicy">
           <h2>Общий график выплат</h2>
           <div class="fields">
             <label>Число аванса<input
@@ -323,13 +347,27 @@ function pay() {
         <section class="form payroll-editor">
           <h2>Индивидуальные условия</h2>
           <ChoiceMenu
+            v-if="!employeeCard"
             :model-value="employeeId"
             label="Сотрудник"
             :options="employees"
             @update:model-value="chooseEmployee"
           />
           <form v-if="terms" class="form" @submit.prevent="saveTerms">
-            <label>Зарплата за месяц, ₽<input v-model="terms.amount" inputmode="decimal" required></label>
+            <label class="inline"><input v-model="terms.piecework" type="checkbox"> Сдельная зарплата</label>
+            <template v-if="terms.piecework">
+              <label>За индивидуальное занятие, ₽
+                <input v-model="terms.individual_rate" inputmode="decimal" required>
+              </label>
+              <label>За групповое занятие, ₽
+                <input v-model="terms.group_rate" inputmode="decimal" required>
+              </label>
+            </template>
+            <label v-else>Зарплата за месяц, ₽<input v-model="terms.amount" inputmode="decimal" required></label>
+            <p v-if="overview.employees.find(item => item.id === employeeId)?.lessons" class="muted">
+              Проведено индивидуальных · {{ overview.employees.find(item => item.id === employeeId).lessons.individual }},
+              групповых · {{ overview.employees.find(item => item.id === employeeId).lessons.group }}
+            </p>
             <div class="fields">
               <label>Число аванса<input
                 v-model.number="terms.advance_day"

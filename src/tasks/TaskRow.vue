@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { Check, Pencil } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { shortTime } from '../shared/time.js'
+import { openTaskTarget } from './openTaskTarget.js'
 
 import DeadlinePicker from './DeadlinePicker.vue'
 
@@ -20,6 +21,12 @@ const draft = ref({})
 const busy = computed(() => state.pendingTasks.has(props.task.id))
 const linked = computed(() => state.focusedTask === props.task.id)
 
+function openTitle() {
+  const task = props.task
+  if (task.source || !task.editable) return openTaskTarget(state, task)
+  return edit('title')
+}
+
 watch(linked, async focused => {
   if (!focused) return
   await nextTick()
@@ -27,7 +34,7 @@ watch(linked, async focused => {
 }, { immediate: true })
 
 async function edit(field) {
-  if (!props.task.editable || busy.value) return
+  if (!props.task.editable || props.task.source || busy.value) return
   const { title, description, version } = props.task
   draft.value = { title, description, version }
   editing.value = true
@@ -73,7 +80,7 @@ function update(changes) {
     ref="row"
     class="task-row"
     :data-task-id="task.id"
-    :class="{ complete: task.completed, 'is-linked': linked, 'is-dragging': dragging }"
+    :class="{ complete: task.completed, 'is-linked': linked, 'is-dragging': dragging, 'is-automatic': task.source }"
     :draggable="!editing"
     @mouseenter="state.focusTask(task)"
     @mouseleave="state.focusTask(null)"
@@ -108,7 +115,7 @@ function update(changes) {
                 v-else
                 class="task-title"
                 :disabled="busy"
-                @click="task.editable ? edit('title') : state.open('task', task)"
+                @click="openTitle"
               >
                 <span>{{ task.title }}</span>
               </button>
@@ -138,7 +145,7 @@ function update(changes) {
               />
             </Transition>
             <template v-if="!editing && task.description">
-              <button v-if="task.editable" class="task-description" @click="edit('description')">
+              <button v-if="task.editable && !task.source" class="task-description" @click="edit('description')">
                 {{ task.description }}
               </button>
               <p v-else class="task-description">{{ task.description }}</p>
