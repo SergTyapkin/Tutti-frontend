@@ -225,6 +225,7 @@ function saveCorrection() {
         <DisclosurePanel
           v-if="old.length"
           v-model="oldOpen"
+          class="old-memberships"
           label="Старые"
           borderless
         >
@@ -385,4 +386,7 @@ function saveCorrection() {
 
 .membership-state small
   display block
+
+.old-memberships
+  margin-block-start -10px
 </style>
