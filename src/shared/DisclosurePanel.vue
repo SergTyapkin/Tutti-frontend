@@ -2,13 +2,16 @@
 import { useId } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 
-defineProps({ label: { type: String, required: true } })
+defineProps({
+  label: { type: String, required: true },
+  borderless: Boolean,
+})
 const open = defineModel({ type: Boolean, default: false })
 const panelId = useId()
 </script>
 
 <template>
-  <section class="disclosure">
+  <section class="disclosure" :class="{ 'with-divider': !borderless }">
     <button
       type="button"
       :aria-expanded="open"
@@ -27,7 +30,8 @@ const panelId = useId()
 
 <style lang="stylus" scoped>
 .disclosure
-  border-top 1px solid var(--line)
+  &.with-divider
+    border-top 1px solid var(--line)
 
   > button
     display flex

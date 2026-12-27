@@ -62,7 +62,7 @@ onMounted(() => dialog.value.showModal())
     aria-labelledby="modal-heading"
     @cancel.prevent="state.close()"
   >
-    <header v-if="type !== 'booking'">
+    <header v-if="type !== 'booking'" :class="{ 'client-header': type === 'clientInfo' }">
       <div class="dialog-identity">
         <div class="dialog-heading">
           <h2 id="modal-heading">{{ title }}</h2>
@@ -86,9 +86,14 @@ onMounted(() => dialog.value.showModal())
             @click="state.open('editClient', data)"
           />
         </div>
-        <a v-if="type === 'clientInfo' && data.phone" :href="'tel:' + data.phone" class="dialog-phone">
-          {{ data.phone }}
-        </a>
+        <template v-if="type === 'clientInfo'">
+          <a v-if="data.phone" :href="'tel:' + data.phone" class="dialog-contact dialog-phone">
+            {{ data.phone }}
+          </a>
+          <p v-if="state.can('team.manage') && data.comment" class="dialog-contact dialog-comment">
+            {{ data.comment }}
+          </p>
+        </template>
       </div>
       <button aria-label="Закрыть" class="icon" @click="state.close()"><X /></button>
     </header>
@@ -97,17 +102,28 @@ onMounted(() => dialog.value.showModal())
 </template>
 
 <style lang="stylus" scoped>
+.dialog > .client-header
+  align-items start
+
 .dialog-identity
   display grid
   justify-items start
   min-width 0
 
-.dialog-phone
+.dialog-contact
   color var(--muted)
+  font-size 13px
+
+.dialog-phone
   font-variant-numeric tabular-nums
 
   &:hover, &:focus-visible
     color var(--text)
+
+.dialog-comment
+  margin 3px 0 0
+  white-space pre-wrap
+  overflow-wrap anywhere
 
 .dialog-heading
   display flex

@@ -96,7 +96,10 @@ async function showBooking(result) {
 <template>
   <div class="form">
     <template v-if="client">
-      <p v-if="state.can('team.manage') && client.comment" class="client-comment">{{ client.comment }}</p>
+      <DisclosurePanel v-if="!canReadBalance && (canInvite || canManageCalendar)" v-model="moreOpen" label="Дополнительно">
+        <ClientInvitation v-if="canInvite" :client="client" />
+        <ClientSeriesPauses v-if="canManageCalendar" :client-id="client.id" />
+      </DisclosurePanel>
       <component :is="canReadBalance ? ClientBalance : 'section'" class="form" v-bind="canReadBalance ? { client } : {}">
         <section class="form">
           <h3>Занятия</h3>
@@ -116,10 +119,6 @@ async function showBooking(result) {
           <ClientSeriesPauses v-if="canManageCalendar" :client-id="client.id" />
         </template>
       </component>
-      <DisclosurePanel v-if="!canReadBalance && (canInvite || canManageCalendar)" v-model="moreOpen" label="Дополнительно">
-        <ClientInvitation v-if="canInvite" :client="client" />
-        <ClientSeriesPauses v-if="canManageCalendar" :client-id="client.id" />
-      </DisclosurePanel>
     </template>
     <template v-else>
       <input

@@ -94,7 +94,10 @@ function remove() {
           <div><dt>Остаток</dt><dd>{{ formatMoney(item.amount) }}</dd></div>
           <div><dt>За занятие</dt><dd>{{ formatMoney(item.price) }}</dd></div>
           <div v-if="!archived"><dt>Занятий</dt><dd>{{ item.remaining_lessons }}</dd></div>
-          <div><dt>Пропусков</dt><dd>{{ item.misses }}</dd></div>
+          <div>
+            <dt>Пропусков осталось</dt>
+            <dd>{{ item.misses }}<template v-if="item.granted_misses != null"> из {{ item.granted_misses }}</template></dd>
+          </div>
         </dl>
       </div>
     </Transition>

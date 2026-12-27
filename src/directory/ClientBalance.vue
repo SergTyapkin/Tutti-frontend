@@ -173,16 +173,15 @@ function saveCorrection() {
   <div class="form">
     <template v-if="balance">
       <section class="form">
-        <h3>Баланс</h3>
         <dl class="balance-overview">
           <div><dt>Свободный остаток</dt><dd>{{ formatMoney(balance.amount) }}</dd></div>
           <div v-if="balance.price != null"><dt>Цена занятия</dt><dd>{{ formatMoney(balance.price) }}</dd></div>
           <div><dt>Занятий в абонементах</dt><dd>{{ lessons }}</dd></div>
-          <div v-if="balance.misses"><dt>Пропусков</dt><dd>{{ balance.misses }}</dd></div>
+          <div>
+            <dt>Пропусков осталось</dt>
+            <dd>{{ balance.misses }}<template v-if="balance.granted_misses != null"> из {{ balance.granted_misses }}</template></dd>
+          </div>
         </dl>
-        <button v-if="canWrite" class="secondary" @click="state.open('topUp', { client, price: balance.price })">
-          Пополнить
-        </button>
       </section>
 
       <section class="form">
@@ -223,7 +222,12 @@ function saveCorrection() {
           :editable="canWrite"
           @changed="refresh"
         />
-        <DisclosurePanel v-if="old.length" v-model="oldOpen" label="Старые">
+        <DisclosurePanel
+          v-if="old.length"
+          v-model="oldOpen"
+          label="Старые"
+          borderless
+        >
           <MembershipCard
             v-for="item in old"
             :key="item.id"
@@ -239,9 +243,15 @@ function saveCorrection() {
     <p v-else-if="busy" class="muted" role="status">Загрузка баланса…</p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
 
-    <slot />
-
-    <DisclosurePanel v-if="$slots.additional || balance?.entries.length || (canWrite && memberships.length)" v-model="moreOpen" label="Дополнительно">
+    <DisclosurePanel v-if="$slots.additional || balance?.entries.length || (canWrite && balance)" v-model="moreOpen" label="Дополнительно">
+      <button
+        v-if="canWrite && balance"
+        type="button"
+        class="secondary"
+        @click="state.open('topUp', { client, price: balance.price })"
+      >
+        Пополнить баланс вне абонемента
+      </button>
       <slot name="additional" />
 
       <template v-if="canWrite">
@@ -344,6 +354,8 @@ function saveCorrection() {
         </button>
       </DisclosurePanel>
     </DisclosurePanel>
+
+    <slot />
   </div>
 </template>
 
