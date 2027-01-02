@@ -5,6 +5,7 @@ import './styles/base.styl'
 import App from './App.vue'
 import CalendarPage from './calendar/CalendarPage.vue'
 
+const financePage = () => import('./finance/FinancePage.vue')
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -12,9 +13,9 @@ const router = createRouter({
     { path: '/clients', name: 'clients', component: () => import('./directory/ClientsPage.vue') },
     { path: '/leads', name: 'leads', component: () => import('./directory/LeadsPage.vue') },
     { path: '/team', name: 'team', component: () => import('./directory/TeamPage.vue') },
-    { path: '/finance', name: 'finance', component: () => import('./finance/FinancePage.vue') },
-    { path: '/finance/payroll', name: 'payroll', component: () => import('./finance/PayrollPage.vue') },
-    { path: '/payroll', redirect: to => ({ name: 'payroll', query: to.query }) },
+    { path: '/finance', name: 'finance', component: financePage },
+    { path: '/finance/payroll', name: 'payroll', component: financePage, meta: { page: 'finance' } },
+    { path: '/payroll', redirect: to => ({ path: '/finance/payroll', query: to.query }) },
     { path: '/tasks', redirect: '/' },
     { path: '/invite', name: 'invite', component: () => import('./account/InvitePage.vue') },
     { path: '/settings', name: 'settings', component: () => import('./account/SettingsPage.vue') },

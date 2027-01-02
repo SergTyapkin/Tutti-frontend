@@ -1,40 +1,47 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { newId } from '../shared/id.js'
+import { Settings2 } from '@lucide/vue'
+import DayPicker from '../calendar/DayPicker.vue'
+import ActionIcon from '../shared/ActionIcon.vue'
 import ChoiceMenu from '../shared/ChoiceMenu.vue'
-import DeadlinePicker from '../tasks/DeadlinePicker.vue'
+import DisclosurePanel from '../shared/DisclosurePanel.vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
-import { formatExactMoney, moneyInput, parseMoney } from '../shared/money.js'
+import { formatMoney, moneyInput, parseMoney } from '../shared/money.js'
 import { formatDay } from '../shared/time.js'
+import PayrollTimeline from './PayrollTimeline.vue'
+import { salaryParts } from './payrollLabels.js'
 
+const { employeeCard } = defineProps({ employeeCard: { type: Object, default: null } })
 const state = useWorkspace()
 const route = useRoute()
-const employeeCard = state.modal?.type === 'employeePayroll' ? state.modal.data : null
 const { submit, busy, error } = useSubmission()
 const allowed = state.can('payroll.manage')
-const month = ref(state.today.slice(0, 7))
-const tab = ref('calendar')
+const date = ref(state.today.slice(0, 7) + '-01')
+const showSettings = ref(Boolean(employeeCard || route.query.employee))
 const employeeId = ref('')
 const overview = ref(null)
 const policy = ref(null)
 const terms = ref(null)
-const payment = ref(null)
-const paymentEditor = useTemplateRef('paymentEditor')
-const parts = { advance: 'Аванс', final: 'Основная часть' }
 const advanceModes = [{ value: 'percent', label: 'Доля зарплаты' }, { value: 'fixed', label: 'Фиксированная сумма' }]
 const finalMonths = [{ value: '0', label: 'Тот же месяц' }, { value: '1', label: 'Следующий месяц' }]
-const date = computed(() => month.value + '-01')
-const installments = computed(() => overview.value?.installments || [])
 const calendarRows = computed(() => overview.value?.calendar || [])
-const dates = computed(() => overview.value?.dates || [])
+const timeline = computed(() => {
+  const groups = new Map((overview.value?.dates || []).map(group => [group.day, { ...group, items: [] }]))
+  for (const item of calendarRows.value) groups.get(item.due_on).items.push(item)
+  return [...groups.values()]
+})
+const installments = computed(() => {
+  const rows = [...calendarRows.value, ...(overview.value?.installments || [])]
+  return [...new Map(rows.map(item => [item.id, item])).values()]
+    .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.name.localeCompare(b.name, 'ru'))
+})
 const employees = computed(() => (overview.value?.employees || []).map(person => ({
   label: person.name, value: person.id,
 })))
 const visibleRows = computed(() => installments.value.filter(item => !employeeId.value || item.employee_id === employeeId.value))
-const rowsForTab = computed(() => tab.value === 'calendar' ? calendarRows.value : installments.value)
-const totals = computed(() => rowsForTab.value.reduce((sum, item) => ({
+const totals = computed(() => calendarRows.value.reduce((sum, item) => ({
   amount: sum.amount + item.amount,
   paid: sum.paid + item.paid,
   remaining: sum.remaining + item.remaining,
@@ -47,13 +54,6 @@ const invalidTerms = computed(() => terms.value && (
     : parseMoney(terms.value.amount) === null)
   || (terms.value.advance_text !== '' && advanceValue(individualMode.value, terms.value.advance_text) === null)
 ))
-const validPayment = computed(() => {
-  const form = payment.value
-  if (!form || !form.paidOn) return false
-  if (form.unrecorded) return form.mayClose
-  const amount = parseMoney(form.amount)
-  return amount > 0 && amount <= form.limit
-})
 
 async function load() {
   await state.request('/payroll/prepare', { method: 'POST', body: { month: date.value } })
@@ -72,21 +72,16 @@ onMounted(() => {
   submit(async () => {
     await load()
     const employee = employeeCard?.id || route.query.employee
-    if (typeof employee === 'string') {
-      chooseTab('settings')
-      chooseEmployee(employee)
-    }
+    if (typeof employee === 'string') chooseEmployee(employee)
   })
 })
 
-function chooseMonth(event) {
-  if (!event.target.value) return
-  month.value = event.target.value
-  payment.value = null
-  terms.value = null
+function chooseMonth(value) {
+  if (value === date.value) return
+  date.value = value
   submit(async () => {
     await load()
-    if (employeeCard) chooseEmployee(employeeCard.id)
+    if (showSettings.value && employeeId.value) chooseEmployee(employeeId.value)
   })
 }
 
@@ -159,264 +154,211 @@ function saveTerms() {
 }
 
 function editPayment(item, entry = null) {
-  const other = item.payments.filter(payment => payment.id !== entry?.id)
-  const limit = item.amount - other.reduce((sum, payment) => sum + (payment.amount ?? 0), 0)
-  payment.value = {
-    item, entry, limit, mayClose: limit > 0 && other.every(payment => payment.amount !== null),
-    amount: moneyInput(entry ? entry.amount ?? 0 : item.remaining),
-    paidOn: entry?.paid_on ?? overview.value.today,
-    unrecorded: !!entry && entry.amount === null,
-    excluded: entry?.excluded_from_expenses ?? false,
-    requestId: newId(),
-  }
-  void nextTick(() => paymentEditor.value?.scrollIntoView({ block: 'nearest' }))
+  state.open('salaryPayment', { item, entry, onSaved: () => submit(load) })
 }
 
-function chooseTab(value) {
-  tab.value = value
-  if (value === 'settings' && overview.value && employeeId.value) chooseEmployee(employeeId.value)
-}
-
-function pay() {
-  const form = payment.value
-  if (!validPayment.value) return
-  submit(async () => {
-    const path = '/payroll/installments/' + form.item.id + '/payments'
-    await state.request(form.entry ? path + '/' + form.entry.id : path, {
-      method: form.entry ? 'PUT' : 'POST',
-      body: {
-        ...(form.entry ? { version: form.entry.version } : { request_id: form.requestId }),
-        amount: form.unrecorded ? null : parseMoney(form.amount),
-        paid_on: form.paidOn, excluded_from_expenses: form.excluded,
-      },
-    })
-    payment.value = null
-    await load()
-  })
+function toggleSettings() {
+  showSettings.value = !showSettings.value
+  if (showSettings.value && employeeId.value) chooseEmployee(employeeId.value)
 }
 </script>
 
 <template>
-  <section class="page payroll-page">
-    <header v-if="!employeeCard" class="page-header">
-      <h1>Финансы · Зарплаты</h1>
-      <RouterLink v-if="state.can('finance.manage')" class="secondary" to="/finance">Доходы и расходы</RouterLink>
-    </header>
+  <section class="payroll-page">
     <p v-if="!allowed" class="muted">У вас нет доступа к зарплатам.</p>
     <div v-else class="form">
-      <label class="month-field">Месяц
-        <input
-          type="month"
-          :value="month"
+      <header class="payroll-header">
+        <DayPicker
+          :date="date"
           :disabled="busy"
-          @change="chooseMonth"
+          month-only
+          @select="chooseMonth"
+        />
+        <button
+          v-if="!employeeCard && overview"
+          type="button"
+          class="payroll-settings"
+          :disabled="busy"
+          :aria-expanded="showSettings"
+          @click="toggleSettings"
         >
-      </label>
+          <Settings2 :size="16" /> {{ showSettings ? 'К выплатам' : 'Настройки выплат' }}
+        </button>
+      </header>
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
-      <div v-if="!employeeCard" class="tabs">
-        <button :class="{ chosen: tab === 'calendar' }" @click="chooseTab('calendar')">По датам</button>
-        <button :class="{ chosen: tab === 'employees' }" @click="chooseTab('employees')">По сотрудникам</button>
-        <button :class="{ chosen: tab === 'settings' }" @click="chooseTab('settings')">Настройки</button>
-      </div>
-      <Transition name="fade">
-        <form
-          v-if="payment"
-          ref="paymentEditor"
-          class="form payroll-editor"
-          @submit.prevent="pay"
-        >
-          <h2>{{ payment.item.name }} · {{ parts[payment.item.part] }}</h2>
-          <p>Доступно к учёту {{ formatExactMoney(payment.limit) }}</p>
-          <DeadlinePicker
-            mode="date"
-            field="Дата выплаты"
-            :date="payment.paidOn"
-            :max-date="overview.today"
-            @save="payment.paidOn = $event"
+      <Transition name="fade" mode="out-in">
+        <div v-if="overview && !showSettings" class="form">
+          <dl v-if="timeline.length" class="payroll-totals">
+            <div><dt>По графику</dt><dd>{{ formatMoney(totals.amount) }}</dd></div>
+            <div><dt>Выплачено</dt><dd>{{ formatMoney(totals.paid) }}</dd></div>
+            <div><dt>Осталось</dt><dd>{{ formatMoney(totals.remaining) }}</dd></div>
+          </dl>
+          <PayrollTimeline
+            v-if="timeline.length"
+            :groups="timeline"
+            :busy="busy"
+            @pay="editPayment"
           />
-          <label class="inline"><input v-model="payment.unrecorded" type="checkbox"> Отметить выплаченным без суммы</label>
-          <label v-if="!payment.unrecorded">Сумма выплаты, ₽
-            <input v-model="payment.amount" inputmode="decimal" required>
-          </label>
-          <label v-if="!payment.unrecorded" class="inline">
-            <input v-model="payment.excluded" type="checkbox"> Не учитывать в расходах
-          </label>
-          <div class="actions">
-            <button
-              type="button"
-              class="secondary"
-              :disabled="busy"
-              @click="payment = null"
-            >
-              Отмена
-            </button>
-            <button class="primary" :disabled="busy || !validPayment">Отметить выплату</button>
-          </div>
-        </form>
-      </Transition>
-      <template v-if="overview && tab !== 'settings'">
-        <dl class="payroll-totals">
-          <div><dt>К выплате</dt><dd>{{ formatExactMoney(totals.amount) }}</dd></div>
-          <div><dt>Выплачено с суммой</dt><dd>{{ formatExactMoney(totals.paid) }}</dd></div>
-          <div><dt>Осталось</dt><dd>{{ formatExactMoney(totals.remaining) }}</dd></div>
-        </dl>
-        <p v-if="!rowsForTab.length" class="muted">На этот месяц выплат нет.</p>
-        <template v-if="tab === 'calendar'">
-          <details v-for="group in dates" :key="group.day" class="payroll-group">
-            <summary>
-              <strong>{{ formatDay(group.day) }}</strong>
-              <span>{{ formatExactMoney(group.amount) }} · осталось {{ formatExactMoney(group.remaining) }}</span>
-            </summary>
-            <ul class="results">
-              <li v-for="item in calendarRows.filter(row => row.due_on === group.day)" :key="item.id" class="result">
-                <span>{{ item.name }}<small>{{ parts[item.part] }} · осталось {{ formatExactMoney(item.remaining) }}</small></span>
-                <button
-                  v-if="item.remaining"
-                  class="link"
-                  :disabled="busy"
-                  @click="editPayment(item)"
-                >
-                  Отметить выплату
-                </button>
+          <p v-else class="muted">На этот месяц выплат по графику нет.</p>
+          <DisclosurePanel v-if="installments.length" label="Полный список выплат">
+            <ChoiceMenu
+              v-model="employeeId"
+              label="Сотрудник"
+              :options="[{ value: '', label: 'Все сотрудники' }, ...employees]"
+            />
+            <p v-if="!visibleRows.length" class="muted">У этого сотрудника выплат за месяц нет.</p>
+            <ul v-else class="payroll-list">
+              <li v-for="item in visibleRows" :key="item.id" class="payroll-record">
+                <header class="payroll-record-heading">
+                  <span>
+                    <strong>{{ item.name }}</strong>
+                    <small>{{ salaryParts[item.part] }} · {{ formatDay(item.due_on) }}</small>
+                  </span>
+                  <strong>{{ formatMoney(item.amount) }}</strong>
+                </header>
+                <ul v-if="item.payments.length" class="payment-list">
+                  <li v-for="entry in item.payments" :key="entry.id" class="payment-entry">
+                    <span>
+                      {{ formatDay(entry.paid_on) }} · {{ entry.amount == null ? 'Отмечено без суммы' : formatMoney(entry.amount) }}
+                      <small v-if="entry.amount != null && entry.excluded_from_expenses">Не учтено в расходах</small>
+                    </span>
+                    <ActionIcon label="Исправить выплату" :disabled="busy" @click="editPayment(item, entry)" />
+                  </li>
+                </ul>
+                <footer v-if="item.remaining" class="payroll-record-heading">
+                  <small>Осталось {{ formatMoney(item.remaining) }}</small>
+                  <button
+                    type="button"
+                    class="link"
+                    :disabled="busy"
+                    @click="editPayment(item)"
+                  >
+                    Отметить выплату
+                  </button>
+                </footer>
               </li>
             </ul>
-          </details>
-        </template>
-        <template v-else>
-          <ChoiceMenu
-            v-model="employeeId"
-            label="Сотрудник"
-            :options="[{ value: '', label: 'Все сотрудники' }, ...employees]"
-          />
-          <details v-for="item in visibleRows" :key="item.id" class="payroll-group">
-            <summary>
-              <strong>{{ item.name }} · {{ parts[item.part] }}</strong>
-              <span>{{ formatDay(item.due_on) }} · осталось {{ formatExactMoney(item.remaining) }}</span>
-            </summary>
-            <p>План {{ formatExactMoney(item.amount) }}</p>
-            <p v-for="entry in item.payments" :key="entry.id">
-              {{ formatDay(entry.paid_on) }} · {{ entry.amount == null ? 'Отмечено без суммы' : formatExactMoney(entry.amount) }}
-              <span v-if="entry.amount != null && entry.excluded_from_expenses" class="muted"> · не учтено в расходах</span>
-              <button class="link" :disabled="busy" @click="editPayment(item, entry)">Исправить</button>
-            </p>
-            <button
-              v-if="item.remaining"
-              class="link"
-              :disabled="busy"
-              @click="editPayment(item)"
-            >
-              Отметить выплату
-            </button>
-          </details>
-        </template>
-      </template>
-      <template v-else-if="overview && policy">
-        <form v-if="!employeeCard || !overview.defaults" class="form payroll-editor" @submit.prevent="savePolicy">
-          <h2>Общий график выплат</h2>
-          <div class="fields">
-            <label>Число аванса<input
-              v-model.number="policy.advance_day"
-              type="number"
-              min="1"
-              max="31"
-              required
-            ></label>
-            <label>Число основной части<input
-              v-model.number="policy.final_day"
-              type="number"
-              min="1"
-              max="31"
-              required
-            ></label>
-          </div>
-          <div class="field">
-            Месяц основной выплаты
-            <ChoiceMenu v-model="policy.final_offset" label="Месяц основной выплаты" :options="finalMonths" />
-          </div>
-          <div class="field">
-            Расчёт аванса
-            <ChoiceMenu
-              :model-value="policy.advance_mode"
-              label="Расчёт аванса"
-              :options="advanceModes"
-              @update:model-value="changeAdvance(policy, $event)"
-            />
-          </div>
-          <label>{{ policy.advance_mode === 'fixed' ? 'Аванс, ₽' : 'Доля аванса, %' }}
-            <input v-model.trim="policy.advance_text" inputmode="decimal" required>
-          </label>
-          <button class="secondary" :disabled="busy || invalidPolicy">Сохранить общий график</button>
-        </form>
-        <section class="form payroll-editor">
-          <h2>Индивидуальные условия</h2>
-          <ChoiceMenu
-            v-if="!employeeCard"
-            :model-value="employeeId"
-            label="Сотрудник"
-            :options="employees"
-            @update:model-value="chooseEmployee"
-          />
-          <form v-if="terms" class="form" @submit.prevent="saveTerms">
-            <label class="inline"><input v-model="terms.piecework" type="checkbox"> Сдельная зарплата</label>
-            <template v-if="terms.piecework">
-              <label>За индивидуальное занятие, ₽
-                <input v-model="terms.individual_rate" inputmode="decimal" required>
-              </label>
-              <label>За групповое занятие, ₽
-                <input v-model="terms.group_rate" inputmode="decimal" required>
-              </label>
-            </template>
-            <label v-else>Зарплата за месяц, ₽<input v-model="terms.amount" inputmode="decimal" required></label>
-            <p v-if="overview.employees.find(item => item.id === employeeId)?.lessons" class="muted">
-              Проведено индивидуальных · {{ overview.employees.find(item => item.id === employeeId).lessons.individual }},
-              групповых · {{ overview.employees.find(item => item.id === employeeId).lessons.group }}
-            </p>
+          </DisclosurePanel>
+        </div>
+        <div v-else-if="overview && policy" class="form">
+          <form v-if="!employeeCard || !overview.defaults" class="form payroll-editor" @submit.prevent="savePolicy">
+            <h2>Общий график выплат</h2>
             <div class="fields">
               <label>Число аванса<input
-                v-model.number="terms.advance_day"
+                v-model.number="policy.advance_day"
                 type="number"
                 min="1"
                 max="31"
-                placeholder="Общее"
+                required
               ></label>
               <label>Число основной части<input
-                v-model.number="terms.final_day"
+                v-model.number="policy.final_day"
                 type="number"
                 min="1"
                 max="31"
-                placeholder="Общее"
+                required
               ></label>
             </div>
-            <ChoiceMenu
-              v-model="terms.final_offset"
-              label="Месяц основной выплаты сотрудника"
-              :options="[{ value: '', label: 'Общий месяц выплаты' }, ...finalMonths]"
-            />
-            <ChoiceMenu
-              :model-value="terms.advance_mode"
-              label="Расчёт аванса сотрудника"
-              :options="[{ value: '', label: 'Общий способ расчёта' }, ...advanceModes]"
-              @update:model-value="changeAdvance(terms, $event)"
-            />
-            <label>{{ individualMode === 'fixed' ? 'Аванс, ₽' : 'Доля аванса, %' }}
-              <input v-model.trim="terms.advance_text" inputmode="decimal" placeholder="По общим условиям">
+            <div class="field">
+              Месяц основной выплаты
+              <ChoiceMenu v-model="policy.final_offset" label="Месяц основной выплаты" :options="finalMonths" />
+            </div>
+            <div class="field">
+              Расчёт аванса
+              <ChoiceMenu
+                :model-value="policy.advance_mode"
+                label="Расчёт аванса"
+                :options="advanceModes"
+                @update:model-value="changeAdvance(policy, $event)"
+              />
+            </div>
+            <label>{{ policy.advance_mode === 'fixed' ? 'Аванс, ₽' : 'Доля аванса, %' }}
+              <input v-model.trim="policy.advance_text" inputmode="decimal" required>
             </label>
-            <button class="secondary" :disabled="busy || invalidTerms">Сохранить условия</button>
+            <button class="secondary" :disabled="busy || invalidPolicy">Сохранить общий график</button>
           </form>
-        </section>
-      </template>
+          <section class="form payroll-editor">
+            <h2>Индивидуальные условия</h2>
+            <ChoiceMenu
+              v-if="!employeeCard"
+              :model-value="employeeId"
+              label="Сотрудник"
+              :options="employees"
+              @update:model-value="chooseEmployee"
+            />
+            <form v-if="terms" class="form" @submit.prevent="saveTerms">
+              <label class="inline"><input v-model="terms.piecework" type="checkbox"> Сдельная зарплата</label>
+              <template v-if="terms.piecework">
+                <label>За индивидуальное занятие, ₽
+                  <input v-model="terms.individual_rate" inputmode="decimal" required>
+                </label>
+                <label>За групповое занятие, ₽
+                  <input v-model="terms.group_rate" inputmode="decimal" required>
+                </label>
+              </template>
+              <label v-else>Зарплата за месяц, ₽<input v-model="terms.amount" inputmode="decimal" required></label>
+              <p v-if="overview.employees.find(item => item.id === employeeId)?.lessons" class="muted">
+                Проведено индивидуальных · {{ overview.employees.find(item => item.id === employeeId).lessons.individual }},
+                групповых · {{ overview.employees.find(item => item.id === employeeId).lessons.group }}
+              </p>
+              <div class="fields">
+                <label>Число аванса<input
+                  v-model.number="terms.advance_day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  placeholder="Общее"
+                ></label>
+                <label>Число основной части<input
+                  v-model.number="terms.final_day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  placeholder="Общее"
+                ></label>
+              </div>
+              <ChoiceMenu
+                v-model="terms.final_offset"
+                label="Месяц основной выплаты сотрудника"
+                :options="[{ value: '', label: 'Общий месяц выплаты' }, ...finalMonths]"
+              />
+              <ChoiceMenu
+                :model-value="terms.advance_mode"
+                label="Расчёт аванса сотрудника"
+                :options="[{ value: '', label: 'Общий способ расчёта' }, ...advanceModes]"
+                @update:model-value="changeAdvance(terms, $event)"
+              />
+              <label>{{ individualMode === 'fixed' ? 'Аванс, ₽' : 'Доля аванса, %' }}
+                <input v-model.trim="terms.advance_text" inputmode="decimal" placeholder="По общим условиям">
+              </label>
+              <button class="secondary" :disabled="busy || invalidTerms">Сохранить условия</button>
+            </form>
+          </section>
+        </div>
+      </Transition>
     </div>
   </section>
 </template>
 
 <style lang="stylus" scoped>
-.payroll-page
-  max-width 990px
+.payroll-header, .payroll-record-heading, .payment-entry
+  display flex
+  align-items center
+  justify-content space-between
+  flex-wrap wrap
+  gap 5px 12px
 
-.month-field, .payroll-editor
-  max-width 465px
+.payroll-settings
+  color var(--muted)
+  padding 6px 0
+  gap 5px
+  font-size 13px
+
+  &:hover, &:focus-visible
+    color var(--text)
 
 .payroll-editor
+  max-width 465px
   border 1px solid var(--line)
   padding 12px
   border-radius 8px
@@ -431,11 +373,25 @@ function pay() {
     margin 3px 0 0
     font-weight 750
 
-.payroll-group
-  border-bottom 1px solid var(--line)
-  padding 8px 0
+.payroll-list, .payment-list
+  display grid
+  gap 8px
+  padding 0
+  margin 0
+  list-style none
 
-  summary > span
-    margin-left 8px
+.payroll-record
+  display grid
+  gap 8px
+  padding 10px 12px
+  border 1px solid var(--line)
+  border-radius 8px
+
+  small
+    display block
     color var(--muted)
+
+.payment-entry
+  padding-block 4px
+  border-top 1px solid var(--line)
 </style>

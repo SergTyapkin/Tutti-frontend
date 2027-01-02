@@ -388,5 +388,9 @@ function saveCorrection() {
   display block
 
 .old-memberships
-  margin-block-start -10px
+  margin-block-start -16px
+
+  > :deep(button)
+    padding-top 4px
+    padding-left 5px
 </style>

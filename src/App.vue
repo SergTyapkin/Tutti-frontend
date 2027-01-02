@@ -102,7 +102,7 @@ onUnmounted(() => {
       </div>
       <RouterView v-slot="{ Component }">
         <Transition name="page" mode="out-in">
-          <component :is="Component" :key="route.name" />
+          <component :is="Component" :key="route.meta.page || route.name" />
         </Transition>
       </RouterView>
     </main>

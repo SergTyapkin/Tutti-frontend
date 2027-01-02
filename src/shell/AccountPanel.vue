@@ -49,7 +49,7 @@ function switchEmployee() {
     <button v-if="data.active && data.bookable && state.can('calendar.write')" class="primary" @click="state.open('booking', { employee_id: data.id })">
       Записать ученика
     </button>
-    <button v-if="data.active" class="secondary" @click="state.open('task', { assignee_id: data.id })">+ задача</button>
+    <button v-if="data.active" class="secondary" @click="state.open('task', { assignee_id: data.id })">Добавить задачу</button>
     <button v-if="data.active" class="secondary" @click="state.showEmployeeTasks(data.id)">Задачи сотрудника</button>
     <button v-if="state.can('payroll.manage')" class="secondary" @click="state.open('employeePayroll', data)">
       Настроить зарплату

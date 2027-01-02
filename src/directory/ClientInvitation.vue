@@ -19,10 +19,9 @@ function issue() {
 
 <template>
   <section class="form">
-    <h3>Кабинет ученика</h3>
     <ShareLink v-if="invitation" :key="invitation" :url="invitation" />
     <button class="secondary" :disabled="busy" @click="issue">
-      {{ invitation ? 'Заменить ссылку' : 'Выпустить ссылку приглашения' }}
+      Перевыпустить ссылку приглашения
     </button>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
   </section>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { Check, Pencil } from '@lucide/vue'
+import { Check, Link2, Pencil } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { shortTime } from '../shared/time.js'
 import { openTaskTarget } from './openTaskTarget.js'
@@ -80,7 +80,7 @@ function update(changes) {
     ref="row"
     class="task-row"
     :data-task-id="task.id"
-    :class="{ complete: task.completed, 'is-linked': linked, 'is-dragging': dragging, 'is-automatic': task.source }"
+    :class="{ complete: task.completed, 'is-linked': linked, 'is-dragging': dragging }"
     :draggable="!editing"
     @mouseenter="state.focusTask(task)"
     @mouseleave="state.focusTask(null)"
@@ -114,10 +114,11 @@ function update(changes) {
               <button
                 v-else
                 class="task-title"
+                :class="{ 'task-target': task.source }"
                 :disabled="busy"
                 @click="openTitle"
               >
-                <span>{{ task.title }}</span>
+                <span>{{ task.title }}</span><Link2 v-if="task.source" :size="13" aria-hidden="true" />
               </button>
               <button
                 v-if="task.editable"

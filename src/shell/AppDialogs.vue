@@ -12,6 +12,8 @@ import CapacityForm from '../directory/CapacityForm.vue'
 import ClientForm from '../directory/ClientForm.vue'
 import ClientGroups from '../directory/ClientGroups.vue'
 import ClientTopUp from '../directory/ClientTopUp.vue'
+import LeadForm from '../directory/LeadForm.vue'
+import { salaryParts } from '../finance/payrollLabels.js'
 import EmployeeForm from '../directory/EmployeeForm.vue'
 import AccountPanel from './AccountPanel.vue'
 import SearchPanel from './SearchPanel.vue'
@@ -23,6 +25,7 @@ import SubjectSettings from '../account/SubjectSettings.vue'
 
 const state = useWorkspace()
 const PayrollPage = defineAsyncComponent(() => import('../finance/PayrollPage.vue'))
+const SalaryPaymentForm = defineAsyncComponent(() => import('../finance/SalaryPaymentForm.vue'))
 const dialog = useTemplateRef('dialog')
 const dialogContent = useTemplateRef('dialogContent')
 const { type, data } = state.modal
@@ -37,7 +40,9 @@ const dialogs = {
   skillLevels: ['Уровни подготовки', SkillLevels],
   subjects: ['Направления занятий', SubjectSettings],
   employeePayroll: ['Зарплата · ' + data.name, PayrollPage],
+  salaryPayment: [data.item && `${data.item.name} · ${salaryParts[data.item.part]}`, SalaryPaymentForm],
   client: ['Новый ученик', ClientForm],
+  lead: ['Новый лид', LeadForm],
   clientGroups: ['Группы учеников', ClientGroups],
   editClient: ['Данные ученика', ClientForm],
   topUp: ['Пополнить баланс · ' + data.client?.name, ClientTopUp],
@@ -86,6 +91,7 @@ onMounted(() => dialog.value.showModal())
             @click="state.open('editClient', data)"
           />
         </div>
+        <small v-if="type === 'task' && data.source" class="dialog-contact">Создано автоматически</small>
         <template v-if="type === 'clientInfo'">
           <a v-if="data.phone" :href="'tel:' + data.phone" class="dialog-contact dialog-phone">
             {{ data.phone }}
@@ -97,7 +103,11 @@ onMounted(() => dialog.value.showModal())
       </div>
       <button aria-label="Закрыть" class="icon" @click="state.close()"><X /></button>
     </header>
-    <component :is="component" ref="dialogContent" />
+    <component
+      :is="component"
+      ref="dialogContent"
+      v-bind="type === 'employeePayroll' ? { employeeCard: data } : {}"
+    />
   </dialog>
 </template>
 

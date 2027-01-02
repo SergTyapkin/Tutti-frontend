@@ -1,12 +1,11 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowDown, ArrowUp, ChevronDown, MessageCircle, Phone, Send } from '@lucide/vue'
 import { useWorkspace } from '../workspace.js'
 import { useSubmission } from '../shared/useSubmission.js'
 import DeadlinePicker from '../tasks/DeadlinePicker.vue'
 import ShareLink from '../shared/ShareLink.vue'
-import ChoiceMenu from '../shared/ChoiceMenu.vue'
 import LeadComment from './LeadComment.vue'
 import LeadConversion from './LeadConversion.vue'
 
@@ -16,11 +15,8 @@ const { submit, busy, error } = useSubmission()
 const leads = ref([])
 const stats = ref([])
 const selected = ref(route.query.id || '')
-const creating = ref(false)
 const invitation = ref('')
 const notice = ref('')
-const draft = reactive({ name: '', phone: '', channel: '', comment: '' })
-const addingSource = ref(false)
 const sources = computed(() => [...new Set(leads.value.map(item => item.channel))]
   .sort((a, b) => a.localeCompare(b, 'ru'))
   .map(label => ({ value: label, label })))
@@ -101,16 +97,13 @@ watch(() => route.query.id, id => {
   }
 })
 
-function create() {
-  submit(async () => {
-    const item = await state.request('/leads', {
-      method: 'POST', body: { ...draft, phone: draft.phone || null },
-    })
-    Object.assign(draft, { name: '', phone: '', channel: '', comment: '' })
-    creating.value = false
-    addingSource.value = false
-    selected.value = item.id
-    await load()
+function addLead() {
+  state.open('lead', {
+    sources: sources.value,
+    onSaved(item) {
+      select(item)
+      return submit(load)
+    },
   })
 }
 
@@ -135,31 +128,16 @@ function select(item) {
   <section v-if="state.scope('clients.read') === 'organization'" class="page form">
     <header class="page-header">
       <h1>Лиды</h1>
-      <button v-if="canEdit" class="primary" @click="creating = !creating">
+      <button
+        v-if="canEdit"
+        class="primary"
+        :disabled="busy"
+        @click="addLead"
+      >
         + лид
       </button>
     </header>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <form v-if="creating" class="form" @submit.prevent="create">
-      <label>Имя <input v-model.trim="draft.name" maxlength="120" required></label>
-      <label>Телефон <input v-model.trim="draft.phone" type="tel" maxlength="32"></label>
-      <label>Комментарий <textarea v-model="draft.comment" maxlength="4000" rows="3" /></label>
-      <div class="field">
-        Откуда пришёл
-        <ChoiceMenu
-          v-model="draft.channel"
-          label="Откуда пришёл"
-          :options="sources"
-          action="+ источник"
-          @update:model-value="addingSource = false"
-          @action="addingSource = true; draft.channel = ''"
-        />
-        <label v-if="addingSource">Название источника
-          <input v-model.trim="draft.channel" maxlength="120" required>
-        </label>
-      </div>
-      <button class="primary" :disabled="busy || !draft.channel">+ лид</button>
-    </form>
     <section v-if="stats.length" class="form">
       <h2>Общая конверсия</h2>
       <LeadConversion :row="total" />
